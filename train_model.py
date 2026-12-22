@@ -48,10 +48,16 @@ model.fit(df_train[FITUR], df_train[TARGET])
 
 # 4. Menguji pada dua berkas uji. Bandingkan dengan Tahap 14 notebook.
 print("\nSkor model final (kelas positif = 1, terisi):")
+skor_uji = {}
 for nama, d in [("Test 1", df_test1), ("Test 2", df_test2)]:
     y_hat = model.predict(d[FITUR])
-    print(f"{nama}: precision={precision_score(d[TARGET], y_hat):.4f} "
-          f"recall={recall_score(d[TARGET], y_hat):.4f} f1={f1_score(d[TARGET], y_hat):.4f}")
+    skor_uji[nama] = {
+        "precision": float(precision_score(d[TARGET], y_hat)),
+        "recall": float(recall_score(d[TARGET], y_hat)),
+        "f1": float(f1_score(d[TARGET], y_hat)),
+    }
+    print(f"{nama}: precision={skor_uji[nama]['precision']:.4f} "
+          f"recall={skor_uji[nama]['recall']:.4f} f1={skor_uji[nama]['f1']:.4f}")
 
 # 5. Dua contoh input untuk membandingkan hasil notebook, lokal, dan online.
 contoh_uji = pd.DataFrame([
@@ -62,12 +68,27 @@ print("\nContoh input:")
 print("Prediksi (0 = tidak terisi, 1 = terisi):", model.predict(contoh_uji).tolist())
 print("Peluang terisi:", np.round(model.predict_proba(contoh_uji)[:, 1], 4).tolist())
 
-# 6. Menyimpan paket model.
+# 6. Menyimpan paket model beserta keterangan untuk aplikasi.
+rf = model.named_steps["model"]
 paket_model = {
     "model": model,
     "kolom": FITUR,
     "nama_kelas": {0: "Tidak terisi", 1: "Terisi"},
-    "rentang": {k: (float(df_train[k].min()), float(df_train[k].max())) for k in FITUR}
+    "rentang": {k: (float(df_train[k].min()), float(df_train[k].max())) for k in FITUR},
+    "versi": {
+        "python": sys.version.split()[0],
+        "scikit-learn": sklearn.__version__,
+        "pandas": pd.__version__,
+        "numpy": np.__version__,
+        "joblib": joblib.__version__,
+    },
+    "info_model": {
+        "algoritma": "Random Forest",
+        "parameter": {"n_estimators": rf.n_estimators, "max_depth": rf.max_depth,
+                      "min_samples_leaf": rf.min_samples_leaf},
+        "jumlah_data_latih": int(len(df_train)),
+    },
+    "skor_uji": skor_uji,
 }
 joblib.dump(paket_model, "model_final.joblib")
 
