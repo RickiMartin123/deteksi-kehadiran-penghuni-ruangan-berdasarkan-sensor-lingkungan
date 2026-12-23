@@ -84,11 +84,6 @@ contoh_nyata = {c["nama"]: c for c in paket.get("contoh_nyata", [])}
 st.session_state["contoh_nyata"] = contoh_nyata
 daftar_pilihan = [PILIHAN_MANUAL] + list(contoh_nyata)
 
-if st.session_state.get("pilihan_contoh") not in daftar_pilihan:
-    st.session_state["pilihan_contoh"] = (
-        daftar_pilihan[1] if len(daftar_pilihan) > 1 else PILIHAN_MANUAL
-    )
-
 if "history" not in st.session_state:
     st.session_state["history"] = []
 if "pilihan_contoh" not in st.session_state:
