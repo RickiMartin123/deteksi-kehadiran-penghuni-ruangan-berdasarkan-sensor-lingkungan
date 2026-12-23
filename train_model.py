@@ -62,7 +62,7 @@ model.fit(df_train[FITUR], df_train[TARGET])
 
 # 3. Evaluasi pada dua berkas uji (kelas positif = 1, terisi).
 DAMPAK = {
-    "False Positive": "Lampu atau pendingin berisiko tetap menyala saat ruangan tidak terisi (energi terbuang).",
+    "False Positive": "Lampu atau pendingin berisiko tetap menyala saat ruangan kosong (energi terbuang).",
     "False Negative": "Lampu atau pendingin berisiko dimatikan saat ruangan masih dipakai.",
 }
 evaluasi, contoh_kesalahan = {}, []
@@ -158,9 +158,9 @@ if len(sisa) == 0:
     sisa = df_test2[df_test2[TARGET] == 0]
 contoh_nyata = [
     ambil_tengah(terisi, "Contoh terisi (Test 2)", "Baris tengah dari ruangan yang berlabel terisi."),
-    ambil_tengah(kosong, "Contoh tidak terisi (Test 2)", "Baris tengah dari ruangan tidak terisi tanpa cahaya."),
-    ambil_tengah(sisa, "Contoh tidak terisi dengan CO2 tinggi (Test 2)",
-                 "Ruangan berlabel tidak terisi, tetapi CO2 masih tinggi dan cahaya redup."),
+    ambil_tengah(kosong, "Contoh kosong (Test 2)", "Baris tengah dari ruangan kosong tanpa cahaya."),
+    ambil_tengah(sisa, "Contoh kosong dengan CO2 tinggi (Test 2)",
+                 "Ruangan berlabel kosong, tetapi CO2 masih tinggi dan cahaya redup."),
 ]
 
 # 6. Dua contoh input untuk membandingkan hasil notebook, lokal, dan online.

@@ -54,7 +54,7 @@ def format_input(fitur, nilai):
 # ---------------------------------------------------------------- halaman dan model
 st.set_page_config(page_title="Deteksi Kehadiran Penghuni Ruangan")
 st.title("Aplikasi Deteksi Kehadiran Penghuni Ruangan")
-st.write("Tujuan: memperkirakan apakah sebuah ruang kantor terisi atau tidak terisi dari lima pembacaan sensor lingkungan.")
+st.write("Tujuan: memperkirakan apakah sebuah ruang kantor terisi atau kosong dari lima pembacaan sensor lingkungan.")
 st.write("Petunjuk: pilih contoh nyata atau isi kelima nilai sensor sesuai satuannya, lalu tekan tombol Prediksi.")
 st.caption("Catatan: aplikasi ini simulasi berbasis data historis UCI (2015), bukan pembacaan sensor real-time.")
 
@@ -338,7 +338,7 @@ with tab_evaluasi:
 
         with st.expander("Cara membaca metrik"):
             st.write("- Precision: seberapa tepat alarm Terisi. Precision rendah berarti banyak salah alarm "
-                     "(ruangan tidak terisi tetapi lampu atau pendingin menyala).")
+                     "(ruangan kosong tetapi lampu atau pendingin menyala).")
             st.write("- Recall: seberapa banyak ruangan terisi yang berhasil terdeteksi. Recall rendah berarti "
                      "ada penghuni yang terlewat (lampu atau pendingin berisiko dimatikan).")
             st.write("- F1: rata-rata harmonik precision dan recall, dan menjadi metrik utama.")
