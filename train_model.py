@@ -1,5 +1,5 @@
 # train_model.py
-# Membuat model_final.joblib dengan lingkungan yang sama dengan aplikasi.
+# Membuat model_final.joblib (model + keterangan untuk aplikasi) di lingkungan yang sama dengan aplikasi.
 # Jalankan di Command Prompt (lingkungan .venv aktif): python train_model.py
 import io
 import sys
@@ -10,14 +10,28 @@ import joblib
 import numpy as np
 import pandas as pd
 import sklearn
+from sklearn.base import clone
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import f1_score, precision_score, recall_score
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (accuracy_score, average_precision_score, confusion_matrix,
+                             f1_score, precision_score, recall_score, roc_auc_score)
+from sklearn.model_selection import TimeSeriesSplit
 from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.tree import DecisionTreeClassifier
 
 SEED = 42
 URL = "https://archive.ics.uci.edu/ml/machine-learning-databases/00357/occupancy_data.zip"
 FITUR = ["Temperature", "Humidity", "Light", "CO2", "HumidityRatio"]
 TARGET = "Occupancy"
+
+# Angka acuan dari notebook (Colab) hanya untuk pemeriksaan kecocokan di terminal.
+ACUAN_NOTEBOOK = {
+    "Test 1": {"precision": 0.9459, "recall": 0.9527, "f1": 0.9493},
+    "Test 2": {"precision": 0.9720, "recall": 0.9644, "f1": 0.9682},
+}
+ACUAN_CV_F1 = {"Logistic Regression": 0.7873, "Decision Tree": 0.8240,
+               "Random Forest (bawaan)": 0.9112, "Random Forest (setelah optimasi)": 0.9293}
 
 # 1. Membaca tiga berkas dari sumber asli (sama seperti Tahap 2 notebook).
 permintaan = urllib.request.Request(URL, headers={"User-Agent": "Mozilla/5.0"})
@@ -29,7 +43,9 @@ def baca_berkas(nama):
     anggota = [n for n in arsip.namelist()
                if n.split("/")[-1] == nama and not n.startswith("__MACOSX")]
     with arsip.open(anggota[0]) as f:
-        return pd.read_csv(f)
+        df = pd.read_csv(f)
+    df["date"] = pd.to_datetime(df["date"])
+    return df
 
 
 df_train = baca_berkas("datatraining.txt")
@@ -42,24 +58,112 @@ model = Pipeline([
     ("model", RandomForestClassifier(n_estimators=300, max_depth=5, min_samples_leaf=5,
                                      random_state=SEED, n_jobs=-1))
 ])
-
-# 3. Melatih hanya dengan data latih.
 model.fit(df_train[FITUR], df_train[TARGET])
 
-# 4. Menguji pada dua berkas uji. Bandingkan dengan Tahap 14 notebook.
+# 3. Evaluasi pada dua berkas uji (kelas positif = 1, terisi).
+DAMPAK = {
+    "False Positive": "Lampu atau pendingin berisiko tetap menyala saat ruangan tidak terisi (energi terbuang).",
+    "False Negative": "Lampu atau pendingin berisiko dimatikan saat ruangan masih dipakai.",
+}
+evaluasi, contoh_kesalahan = {}, []
 print("\nSkor model final (kelas positif = 1, terisi):")
-skor_uji = {}
 for nama, d in [("Test 1", df_test1), ("Test 2", df_test2)]:
+    y = d[TARGET]
     y_hat = model.predict(d[FITUR])
-    skor_uji[nama] = {
-        "precision": float(precision_score(d[TARGET], y_hat)),
-        "recall": float(recall_score(d[TARGET], y_hat)),
-        "f1": float(f1_score(d[TARGET], y_hat)),
+    proba = model.predict_proba(d[FITUR])[:, 1]
+    tn, fp, fn, tp = confusion_matrix(y, y_hat).ravel()
+    evaluasi[nama] = {
+        "periode": f"{d['date'].min():%Y-%m-%d} sampai {d['date'].max():%Y-%m-%d}",
+        "baris": int(len(d)),
+        "accuracy": float(accuracy_score(y, y_hat)),
+        "precision": float(precision_score(y, y_hat)),
+        "recall": float(recall_score(y, y_hat)),
+        "f1": float(f1_score(y, y_hat)),
+        "roc_auc": float(roc_auc_score(y, proba)),
+        "pr_ap": float(average_precision_score(y, proba)),
+        "cm": [[int(tn), int(fp)], [int(fn), int(tp)]],
     }
-    print(f"{nama}: precision={skor_uji[nama]['precision']:.4f} "
-          f"recall={skor_uji[nama]['recall']:.4f} f1={skor_uji[nama]['f1']:.4f}")
+    e = evaluasi[nama]
+    acuan = ACUAN_NOTEBOOK[nama]
+    selisih = max(abs(e[k] - acuan[k]) for k in acuan)
+    print(f"{nama}: precision={e['precision']:.4f} recall={e['recall']:.4f} f1={e['f1']:.4f} "
+          f"| selisih terbesar dari notebook: {selisih:.4f}"
+          + ("  <-- PERIKSA, selisih cukup besar" if selisih > 0.01 else ""))
 
-# 5. Dua contoh input untuk membandingkan hasil notebook, lokal, dan online.
+    hasil = d.copy()
+    hasil["Prediksi"] = y_hat
+    hasil["Peluang"] = proba
+    fp_baris = hasil[(hasil[TARGET] == 0) & (hasil["Prediksi"] == 1)].sort_values("Peluang", ascending=False).head(3)
+    fn_baris = hasil[(hasil[TARGET] == 1) & (hasil["Prediksi"] == 0)].sort_values("Peluang").head(3)
+    for jenis, kumpulan in [("False Positive", fp_baris), ("False Negative", fn_baris)]:
+        for _, b in kumpulan.iterrows():
+            contoh_kesalahan.append({
+                "Berkas": nama,
+                "Waktu": f"{b['date']:%Y-%m-%d %H:%M}",
+                "Aktual": "Terisi (1)" if b[TARGET] == 1 else "Tidak terisi (0)",
+                "Prediksi": "Terisi (1)" if b["Prediksi"] == 1 else "Tidak terisi (0)",
+                "Peluang terisi (%)": round(float(b["Peluang"]) * 100, 2),
+                "Light (Lux)": round(float(b["Light"]), 1),
+                "CO2 (ppm)": round(float(b["CO2"]), 1),
+                "Temperature (C)": round(float(b["Temperature"]), 2),
+                "Jenis kesalahan": jenis,
+                "Dampak": DAMPAK[jenis],
+            })
+
+# 4. Perbandingan tiga algoritma dengan validasi silang berurutan (fold tanpa kelas terisi dilewati).
+kandidat = {
+    "Logistic Regression": Pipeline([("scaler", StandardScaler()),
+                                     ("model", LogisticRegression(max_iter=1000, random_state=SEED))]),
+    "Decision Tree": Pipeline([("model", DecisionTreeClassifier(random_state=SEED))]),
+    "Random Forest (bawaan)": Pipeline([("model", RandomForestClassifier(
+        n_estimators=200, random_state=SEED, n_jobs=-1))]),
+    "Random Forest (setelah optimasi)": clone(model),
+}
+fold_valid = [(i, tr, va) for i, (tr, va) in enumerate(TimeSeriesSplit(n_splits=5).split(df_train), start=1)
+              if df_train[TARGET].iloc[va].sum() > 0]
+print("\nFold yang dipakai pada validasi silang:", [i for i, _, _ in fold_valid])
+perbandingan_cv = []
+for nama, mdl in kandidat.items():
+    skor = []
+    for _, tr, va in fold_valid:
+        m = clone(mdl).fit(df_train[FITUR].iloc[tr], df_train[TARGET].iloc[tr])
+        yv = df_train[TARGET].iloc[va]
+        yh = m.predict(df_train[FITUR].iloc[va])
+        skor.append((precision_score(yv, yh, zero_division=0), recall_score(yv, yh, zero_division=0),
+                     f1_score(yv, yh, zero_division=0)))
+    s = pd.DataFrame(skor, columns=["precision", "recall", "f1"])
+    perbandingan_cv.append({
+        "Algoritma": nama,
+        "F1 rata-rata": float(s["f1"].mean()),
+        "F1 SD": float(s["f1"].std()),
+        "Recall rata-rata": float(s["recall"].mean()),
+        "Precision rata-rata": float(s["precision"].mean()),
+        "Jumlah fold": int(len(s)),
+    })
+    acuan = ACUAN_CV_F1.get(nama)
+    catatan = f" | notebook {acuan:.4f}, selisih {abs(s['f1'].mean() - acuan):.4f}" if acuan else ""
+    print(f"{nama}: F1 rata-rata={s['f1'].mean():.4f} SD={s['f1'].std():.4f}{catatan}")
+
+# 5. Contoh nyata dari Test 2 untuk diisikan otomatis ke formulir.
+def ambil_tengah(baris, nama, keterangan):
+    b = baris.iloc[len(baris) // 2]
+    return {"nama": nama, "keterangan": keterangan, "waktu": f"{b['date']:%Y-%m-%d %H:%M}",
+            "label_sebenarnya": int(b[TARGET]), "nilai": {k: float(b[k]) for k in FITUR}}
+
+
+terisi = df_test2[df_test2[TARGET] == 1]
+kosong = df_test2[(df_test2[TARGET] == 0) & (df_test2["Light"] == 0)]
+sisa = df_test2[(df_test2[TARGET] == 0) & (df_test2["Light"] < 200) & (df_test2["CO2"] > 650)]
+if len(sisa) == 0:
+    sisa = df_test2[df_test2[TARGET] == 0]
+contoh_nyata = [
+    ambil_tengah(terisi, "Contoh terisi (Test 2)", "Baris tengah dari ruangan yang berlabel terisi."),
+    ambil_tengah(kosong, "Contoh tidak terisi (Test 2)", "Baris tengah dari ruangan tidak terisi tanpa cahaya."),
+    ambil_tengah(sisa, "Contoh tidak terisi dengan CO2 tinggi (Test 2)",
+                 "Ruangan berlabel tidak terisi, tetapi CO2 masih tinggi dan cahaya redup."),
+]
+
+# 6. Dua contoh input untuk membandingkan hasil notebook, lokal, dan online.
 contoh_uji = pd.DataFrame([
     {"Temperature": 20.5, "Humidity": 25.0, "Light": 0.0, "CO2": 440.0, "HumidityRatio": 0.0037},
     {"Temperature": 23.0, "Humidity": 27.0, "Light": 450.0, "CO2": 900.0, "HumidityRatio": 0.0047},
@@ -68,31 +172,33 @@ print("\nContoh input:")
 print("Prediksi (0 = tidak terisi, 1 = terisi):", model.predict(contoh_uji).tolist())
 print("Peluang terisi:", np.round(model.predict_proba(contoh_uji)[:, 1], 4).tolist())
 
-# 6. Menyimpan paket model beserta keterangan untuk aplikasi.
+# 7. Menyimpan paket model beserta keterangan untuk aplikasi.
 rf = model.named_steps["model"]
 paket_model = {
     "model": model,
     "kolom": FITUR,
     "nama_kelas": {0: "Tidak terisi", 1: "Terisi"},
     "rentang": {k: (float(df_train[k].min()), float(df_train[k].max())) for k in FITUR},
-    "versi": {
-        "python": sys.version.split()[0],
-        "scikit-learn": sklearn.__version__,
-        "pandas": pd.__version__,
-        "numpy": np.__version__,
-        "joblib": joblib.__version__,
-    },
+    "median_kelas": {int(kelas): {k: float(df_train.loc[df_train[TARGET] == kelas, k].median()) for k in FITUR}
+                     for kelas in (0, 1)},
+    "versi": {"python": sys.version.split()[0], "scikit-learn": sklearn.__version__,
+              "pandas": pd.__version__, "numpy": np.__version__, "joblib": joblib.__version__},
     "info_model": {
         "algoritma": "Random Forest",
         "parameter": {"n_estimators": rf.n_estimators, "max_depth": rf.max_depth,
                       "min_samples_leaf": rf.min_samples_leaf},
         "jumlah_data_latih": int(len(df_train)),
+        "periode_latih": f"{df_train['date'].min():%Y-%m-%d} sampai {df_train['date'].max():%Y-%m-%d}",
     },
-    "skor_uji": skor_uji,
+    "evaluasi": evaluasi,
+    "contoh_kesalahan": contoh_kesalahan,
+    "perbandingan_cv": perbandingan_cv,
+    "fold_dipakai": [i for i, _, _ in fold_valid],
+    "contoh_nyata": contoh_nyata,
 }
 joblib.dump(paket_model, "model_final.joblib")
 
-# 7. Menguji muat ulang.
+# 8. Menguji muat ulang.
 paket_uji = joblib.load("model_final.joblib")
 contoh = df_test1[FITUR].head(20)
 sama = bool((model.predict(contoh) == paket_uji["model"].predict(contoh)).all()
