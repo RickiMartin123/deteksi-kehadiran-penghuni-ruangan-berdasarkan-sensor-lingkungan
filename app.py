@@ -74,6 +74,9 @@ except Exception as galat:
 model = paket["model"]
 rentang = paket["rentang"]
 versi_model = paket.get("versi", {}).get("scikit-learn")
+id_model = paket.get("id_model")
+teks_id_model = (f"ID model {id_model} (dibuat {paket.get('tanggal_dibuat', '-')} UTC)"
+                 if id_model else "ID model tidak tercatat")
 if versi_model and versi_model != sklearn.__version__:
     st.warning(f"Versi scikit-learn saat ini ({sklearn.__version__}) berbeda dari saat model "
                f"dibuat ({versi_model}). Hasil dapat berbeda atau tidak dapat dipercaya. "
@@ -83,6 +86,9 @@ if versi_model and versi_model != sklearn.__version__:
 contoh_nyata = {c["nama"]: c for c in paket.get("contoh_nyata", [])}
 st.session_state["contoh_nyata"] = contoh_nyata
 daftar_pilihan = [PILIHAN_MANUAL] + list(contoh_nyata)
+if not contoh_nyata:
+    st.warning("Model ini belum memuat contoh nyata, evaluasi, dan keterangan lain. Jalankan "
+               "train_model.py versi terbaru, lalu unggah ulang model_final.joblib ke GitHub.")
 
 if "history" not in st.session_state:
     st.session_state["history"] = []
@@ -142,6 +148,14 @@ def periksa_masukan(teks):
             continue
         nilai[f] = angka
     return nilai, galat
+
+
+def cari_contoh_cocok(nilai):
+    """Mengembalikan contoh nyata yang nilainya sama persis dengan isian, atau None."""
+    for contoh in contoh_nyata.values():
+        if all(abs(nilai[f] - round(contoh["nilai"][f], INFO[f]["desimal"])) < 1e-9 for f in FITUR):
+            return contoh
+    return None
 
 
 def buat_interpretasi(nilai, kelas):
@@ -220,6 +234,7 @@ with tab_prediksi:
             p1 = float(min(max(proba[1], 0.0), 1.0))
             p0 = float(min(max(proba[0], 0.0), 1.0))
             label = paket["nama_kelas"][kelas]
+            cocok_contoh = cari_contoh_cocok(nilai)
             waktu = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
             if kelas == 1:
@@ -230,6 +245,17 @@ with tab_prediksi:
             st.progress(p0, text=f"Tidak terisi (0): {fmt(p0 * 100, 2)}%")
             st.caption(f"Waktu prediksi (UTC): {waktu}. Peluang terisi 50% atau lebih dibaca TERISI "
                        "(ambang 0,5).")
+            if cocok_contoh:
+                sebenarnya = cocok_contoh["label_sebenarnya"]
+                nama_sebenarnya = paket["nama_kelas"][sebenarnya].lower()
+                if kelas == sebenarnya:
+                    st.write(f"Perbandingan dengan dataset: SESUAI. Status sebenarnya pada "
+                             f"{cocok_contoh['waktu']} adalah {nama_sebenarnya}.")
+                else:
+                    st.write(f"Perbandingan dengan dataset: BERBEDA. Status sebenarnya pada "
+                             f"{cocok_contoh['waktu']} adalah {nama_sebenarnya}, sehingga ini salah satu "
+                             "kesalahan model (lihat tab Evaluasi Model).")
+            st.caption(teks_id_model)
 
             luar = [f for f in FITUR if not (rentang[f][0] <= nilai[f] <= rentang[f][1])]
             if luar:
@@ -249,6 +275,7 @@ with tab_prediksi:
 
             st.session_state["history"].insert(0, {
                 "Waktu (UTC)": waktu,
+                "Sumber input": f"Contoh nyata: {cocok_contoh['nama']}" if cocok_contoh else "Manual",
                 "Status": label,
                 "Kelas": kelas,
                 "Prob. Terisi (%)": round(p1 * 100, 2),
@@ -336,6 +363,33 @@ with tab_evaluasi:
                     e["cm"], index=["Aktual Tidak terisi (0)", "Aktual Terisi (1)"],
                     columns=["Prediksi Tidak terisi (0)", "Prediksi Terisi (1)"]))
 
+        kepentingan = paket.get("kepentingan_fitur")
+        if kepentingan:
+            st.markdown("**Kepentingan fitur pada Random Forest**")
+            df_kep = pd.DataFrame(sorted(kepentingan.items(), key=lambda x: x[1], reverse=True),
+                                  columns=["Fitur", "Kepentingan (%)"])
+            df_kep["Kepentingan (%)"] = df_kep["Kepentingan (%)"] * 100
+            st.dataframe(df_kep, hide_index=True, column_config={
+                "Kepentingan (%)": st.column_config.ProgressColumn(
+                    "Kepentingan (%)", min_value=0, max_value=100, format="%.1f")})
+            st.caption("Ukuran seberapa banyak tiap fitur dipakai model untuk memisahkan kedua kelas. "
+                       "Ini bukan hubungan sebab-akibat, dan fitur yang saling berkorelasi dapat "
+                       "berbagi kepentingan.")
+
+        kurva = paket.get("kurva")
+        if kurva:
+            st.markdown("**Kurva ROC dan Precision-Recall (kelas positif = terisi)**")
+            kol_kurva = st.columns(2)
+            with kol_kurva[0]:
+                st.write("Kurva ROC (sumbu x: false positive rate, sumbu y: true positive rate)")
+                st.line_chart(pd.DataFrame({n: kurva[n]["tpr"] for n in ("Test 1", "Test 2") if n in kurva},
+                                           index=kurva["grid"]))
+            with kol_kurva[1]:
+                st.write("Kurva Precision-Recall (sumbu x: recall, sumbu y: precision)")
+                st.line_chart(pd.DataFrame({n: kurva[n]["precision"] for n in ("Test 1", "Test 2") if n in kurva},
+                                           index=kurva["grid"]))
+            st.caption("Titik kurva disederhanakan menjadi 101 titik agar ringan ditampilkan.")
+
         with st.expander("Cara membaca metrik"):
             st.write("- Precision: seberapa tepat alarm Terisi. Precision rendah berarti banyak salah alarm "
                      "(ruangan kosong tetapi lampu atau pendingin menyala).")
@@ -348,7 +402,12 @@ with tab_evaluasi:
     contoh_salah = paket.get("contoh_kesalahan")
     if contoh_salah:
         st.markdown("**Contoh kesalahan paling yakin salah (tiga false positive dan tiga false negative per berkas)**")
-        st.dataframe(pd.DataFrame(contoh_salah), hide_index=True)
+        df_salah = pd.DataFrame(contoh_salah)
+        for kolom, desimal in [("Peluang terisi (%)", 2), ("Light (Lux)", 1),
+                               ("CO2 (ppm)", 1), ("Temperature (C)", 2)]:
+            if kolom in df_salah:
+                df_salah[kolom] = df_salah[kolom].map(lambda v, d=desimal: fmt(v, d))
+        st.dataframe(df_salah, hide_index=True)
 
     cv = paket.get("perbandingan_cv")
     if cv:
@@ -414,6 +473,7 @@ with tab_tentang:
              "dipilih lewat GridSearchCV pada data latih. Ambang keputusan 0,5.")
     st.write("- Pencegahan kebocoran: kolom date tidak dipakai sebagai fitur, dan data uji tidak dipakai "
              "untuk memilih fitur atau parameter.")
+    st.write(f"- Model yang dipakai: {teks_id_model}.")
     versi = paket.get("versi", {})
     if versi:
         st.write("- Lingkungan pembuat model: " + ", ".join(f"{k} {v}" for k, v in versi.items()) + ".")

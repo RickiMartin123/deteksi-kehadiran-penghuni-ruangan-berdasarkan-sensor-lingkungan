@@ -1,10 +1,13 @@
 # train_model.py
 # Membuat model_final.joblib (model + keterangan untuk aplikasi) di lingkungan yang sama dengan aplikasi.
 # Jalankan di Command Prompt (lingkungan .venv aktif): python train_model.py
+import hashlib
 import io
+import json
 import sys
 import zipfile
 import urllib.request
+from datetime import datetime, timezone
 
 import joblib
 import numpy as np
@@ -14,7 +17,8 @@ from sklearn.base import clone
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (accuracy_score, average_precision_score, confusion_matrix,
-                             f1_score, precision_score, recall_score, roc_auc_score)
+                             f1_score, precision_recall_curve, precision_score, recall_score,
+                             roc_auc_score, roc_curve)
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -65,13 +69,18 @@ DAMPAK = {
     "False Positive": "Lampu atau pendingin berisiko tetap menyala saat ruangan kosong (energi terbuang).",
     "False Negative": "Lampu atau pendingin berisiko dimatikan saat ruangan masih dipakai.",
 }
-evaluasi, contoh_kesalahan = {}, []
+evaluasi, contoh_kesalahan, kurva = {}, [], {}
+GRID = np.linspace(0, 1, 101)   # titik kurva disederhanakan menjadi 101 titik
 print("\nSkor model final (kelas positif = 1, terisi):")
 for nama, d in [("Test 1", df_test1), ("Test 2", df_test2)]:
     y = d[TARGET]
     y_hat = model.predict(d[FITUR])
     proba = model.predict_proba(d[FITUR])[:, 1]
     tn, fp, fn, tp = confusion_matrix(y, y_hat).ravel()
+    fpr, tpr, _ = roc_curve(y, proba)
+    pre, rec, _ = precision_recall_curve(y, proba)
+    kurva[nama] = {"tpr": np.interp(GRID, fpr, tpr).tolist(),
+                   "precision": np.interp(GRID, rec[::-1], pre[::-1]).tolist()}
     evaluasi[nama] = {
         "periode": f"{d['date'].min():%Y-%m-%d} sampai {d['date'].max():%Y-%m-%d}",
         "baris": int(len(d)),
@@ -174,6 +183,12 @@ print("Peluang terisi:", np.round(model.predict_proba(contoh_uji)[:, 1], 4).toli
 
 # 7. Menyimpan paket model beserta keterangan untuk aplikasi.
 rf = model.named_steps["model"]
+parameter_final = {"n_estimators": rf.n_estimators, "max_depth": rf.max_depth,
+                   "min_samples_leaf": rf.min_samples_leaf}
+tanggal_dibuat = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
+id_model = hashlib.sha1(json.dumps({"parameter": parameter_final, "evaluasi": evaluasi,
+                                    "tanggal": tanggal_dibuat}, sort_keys=True).encode()).hexdigest()[:8]
+print("ID model:", id_model, "| dibuat (UTC):", tanggal_dibuat)
 paket_model = {
     "model": model,
     "kolom": FITUR,
@@ -185,8 +200,7 @@ paket_model = {
               "pandas": pd.__version__, "numpy": np.__version__, "joblib": joblib.__version__},
     "info_model": {
         "algoritma": "Random Forest",
-        "parameter": {"n_estimators": rf.n_estimators, "max_depth": rf.max_depth,
-                      "min_samples_leaf": rf.min_samples_leaf},
+        "parameter": parameter_final,
         "jumlah_data_latih": int(len(df_train)),
         "periode_latih": f"{df_train['date'].min():%Y-%m-%d} sampai {df_train['date'].max():%Y-%m-%d}",
     },
@@ -195,6 +209,10 @@ paket_model = {
     "perbandingan_cv": perbandingan_cv,
     "fold_dipakai": [i for i, _, _ in fold_valid],
     "contoh_nyata": contoh_nyata,
+    "kepentingan_fitur": {k: float(v) for k, v in zip(FITUR, rf.feature_importances_)},
+    "kurva": {"grid": GRID.tolist(), **kurva},
+    "id_model": id_model,
+    "tanggal_dibuat": tanggal_dibuat,
 }
 joblib.dump(paket_model, "model_final.joblib")
 
