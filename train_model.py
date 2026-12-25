@@ -17,9 +17,9 @@ from sklearn.base import clone
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (accuracy_score, average_precision_score, confusion_matrix,
-                             f1_score, precision_recall_curve, precision_score, recall_score,
+                             f1_score, make_scorer, precision_recall_curve, precision_score, recall_score,
                              roc_auc_score, roc_curve)
-from sklearn.model_selection import TimeSeriesSplit
+from sklearn.model_selection import GridSearchCV, TimeSeriesSplit
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier
@@ -42,7 +42,6 @@ permintaan = urllib.request.Request(URL, headers={"User-Agent": "Mozilla/5.0"})
 with urllib.request.urlopen(permintaan, timeout=60) as respons:
     arsip = zipfile.ZipFile(io.BytesIO(respons.read()))
 
-
 def baca_berkas(nama):
     anggota = [n for n in arsip.namelist()
                if n.split("/")[-1] == nama and not n.startswith("__MACOSX")]
@@ -50,7 +49,6 @@ def baca_berkas(nama):
         df = pd.read_csv(f)
     df["date"] = pd.to_datetime(df["date"])
     return df
-
 
 df_train = baca_berkas("datatraining.txt")
 df_test1 = baca_berkas("datatest.txt")
@@ -119,7 +117,41 @@ for nama, d in [("Test 1", df_test1), ("Test 2", df_test2)]:
                 "Dampak": DAMPAK[jenis],
             })
 
-# 4. Perbandingan tiga algoritma dengan validasi silang berurutan (fold tanpa kelas terisi dilewati).
+# 4. Optimasi parameter dengan GridSearchCV pada data latih (bukti optimasi untuk laporan).
+#    Grid kecil: max_depth x min_samples_leaf; n_estimators tetap 300 agar konfigurasi final
+#    tetap sama dengan notebook. Lipatan tanpa kelas terisi dilewati (aktu seperti sebelumnya).
+fold_cv = [(i, tr, va) for i, (tr, va) in enumerate(TimeSeriesSplit(n_splits=5).split(df_train), start=1)
+           if df_train[TARGET].iloc[va].sum() > 0]
+print("\nLipatan CV untuk GridSearchCV:", [i for i, _, _ in fold_cv])
+
+pipeline_grid = Pipeline([("model", RandomForestClassifier(n_estimators=300, random_state=SEED, n_jobs=-1))])
+pencarian = GridSearchCV(
+    estimator=pipeline_grid,
+    param_grid={"model__max_depth": [3, 5, 7, None],
+                "model__min_samples_leaf": [2, 5, 10]},
+    cv=[(tr, va) for _, tr, va in fold_cv],
+    scoring=make_scorer(f1_score, pos_label=1, zero_division=0),
+    n_jobs=-1, refit=False,
+)
+pencarian.fit(df_train[FITUR], df_train[TARGET])
+parameter_terpilih = {k.replace("model__", ""): v for k, v in pencarian.best_params_.items()}
+optimasi = {
+    "grid": {k.replace("model__", ""): v for k, v in pencarian.param_grid.items()},
+    "parameter_terpilih": parameter_terpilih,
+    "F1_CV_terbaik": float(pencarian.best_score_),
+    "F1_CV_SD": float(pencarian.cv_results_["std_test_score"][pencarian.best_index_]),
+    "jumlah_kandidat": int(len(pencarian.cv_results_["params"])),
+    "jumlah_lipatan": int(len(fold_cv)),
+    "konfigurasi_final": {"n_estimators": 300, "max_depth": 5, "min_samples_leaf": 5},
+}
+print("Parameter terpilih GridSearchCV:", parameter_terpilih)
+print(f"F1 CV terbaik: {optimasi['F1_CV_terbaik']:.4f} (SD {optimasi['F1_CV_SD']:.4f}) "
+      f"dari {optimasi['jumlah_kandidat']} kandidat x {optimasi['jumlah_lipatan']} lipatan")
+acuan_opt = ACUAN_CV_F1["Random Forest (setelah optimasi)"]
+print(f"Acuan notebook setelah optimasi: {acuan_opt:.4f}, "
+      f"selisih {abs(optimasi['F1_CV_terbaik'] - acuan_opt):.4f}")
+
+# 5. Perbandingan tiga algoritma dengan validasi silang berurutan (fold tanpa kelas terisi dilewati).
 kandidat = {
     "Logistic Regression": Pipeline([("scaler", StandardScaler()),
                                      ("model", LogisticRegression(max_iter=1000, random_state=SEED))]),
@@ -153,12 +185,11 @@ for nama, mdl in kandidat.items():
     catatan = f" | notebook {acuan:.4f}, selisih {abs(s['f1'].mean() - acuan):.4f}" if acuan else ""
     print(f"{nama}: F1 rata-rata={s['f1'].mean():.4f} SD={s['f1'].std():.4f}{catatan}")
 
-# 5. Contoh nyata dari Test 2 untuk diisikan otomatis ke formulir.
+# 6. Contoh nyata dari Test 2 untuk diisikan otomatis ke formulir.
 def ambil_tengah(baris, nama, keterangan):
     b = baris.iloc[len(baris) // 2]
     return {"nama": nama, "keterangan": keterangan, "waktu": f"{b['date']:%Y-%m-%d %H:%M}",
             "label_sebenarnya": int(b[TARGET]), "nilai": {k: float(b[k]) for k in FITUR}}
-
 
 terisi = df_test2[df_test2[TARGET] == 1]
 kosong = df_test2[(df_test2[TARGET] == 0) & (df_test2["Light"] == 0)]
@@ -172,7 +203,7 @@ contoh_nyata = [
                  "Ruangan berlabel kosong, tetapi CO2 masih tinggi dan cahaya redup."),
 ]
 
-# 6. Dua contoh input untuk membandingkan hasil notebook, lokal, dan online.
+# 7. Dua contoh input untuk membandingkan hasil notebook, lokal, dan online.
 contoh_uji = pd.DataFrame([
     {"Temperature": 20.5, "Humidity": 25.0, "Light": 0.0, "CO2": 440.0, "HumidityRatio": 0.0037},
     {"Temperature": 23.0, "Humidity": 27.0, "Light": 450.0, "CO2": 900.0, "HumidityRatio": 0.0047},
@@ -181,7 +212,44 @@ print("\nContoh input:")
 print("Prediksi (0 = tidak terisi, 1 = terisi):", model.predict(contoh_uji).tolist())
 print("Peluang terisi:", np.round(model.predict_proba(contoh_uji)[:, 1], 4).tolist())
 
-# 7. Menyimpan paket model beserta keterangan untuk aplikasi.
+# 8. Ringkasan distribusi per kelas (untuk tabel contoh dataset di bagian Tentang).
+def desk_stat(series):
+    s = series.describe(percentiles=[0.25, 0.5, 0.75])
+    return {stat: round(float(v), 8) for stat, v in s.items()}
+
+
+def ringkas_kelas(df):
+    hasil_kelas = {}
+    for kelas in (0, 1):
+        sub = df[df[TARGET] == kelas]
+        if sub.empty:
+            continue
+        hasil_kelas[str(kelas)] = {
+            "jumlah": int(len(sub)),
+            "fitur": {f: desk_stat(sub[f]) for f in FITUR},
+        }
+    return hasil_kelas
+
+
+def buat_distribusi(df, label):
+    return {
+        "jumlah": {str(k): int((df[TARGET] == k).sum()) for k in (0, 1)},
+        "ringkasan_kelas": ringkas_kelas(df),
+        "berkas": label,
+    }
+
+distribusi = {
+    "data_latih": buat_distribusi(df_train, "datatraining.txt"),
+    "berkas": {
+        "datatraining.txt": buat_distribusi(df_train, "datatraining.txt"),
+        "datatest.txt": buat_distribusi(df_test1, "datatest.txt"),
+        "datatest2.txt": buat_distribusi(df_test2, "datatest2.txt"),
+    },
+    "catatan": "Banyak baris pada data latih berisi Light atau CO2 bernilai 0, yaitu kondisi "
+               "sensor tidak terbaca saat ruangan kosong; bukan nilai yang perlu diisikan.",
+}
+
+# 9. Menyimpan paket model beserta keterangan untuk aplikasi.
 rf = model.named_steps["model"]
 parameter_final = {"n_estimators": rf.n_estimators, "max_depth": rf.max_depth,
                    "min_samples_leaf": rf.min_samples_leaf}
@@ -196,6 +264,8 @@ paket_model = {
     "rentang": {k: (float(df_train[k].min()), float(df_train[k].max())) for k in FITUR},
     "median_kelas": {int(kelas): {k: float(df_train.loc[df_train[TARGET] == kelas, k].median()) for k in FITUR}
                      for kelas in (0, 1)},
+    "jumlah_kelas": {str(k): int((df_train[TARGET] == k).sum()) for k in (0, 1)},
+    "distribusi": distribusi,
     "versi": {"python": sys.version.split()[0], "scikit-learn": sklearn.__version__,
               "pandas": pd.__version__, "numpy": np.__version__, "joblib": joblib.__version__},
     "info_model": {
@@ -211,12 +281,13 @@ paket_model = {
     "contoh_nyata": contoh_nyata,
     "kepentingan_fitur": {k: float(v) for k, v in zip(FITUR, rf.feature_importances_)},
     "kurva": {"grid": GRID.tolist(), **kurva},
+    "optimasi": optimasi,
     "id_model": id_model,
     "tanggal_dibuat": tanggal_dibuat,
 }
 joblib.dump(paket_model, "model_final.joblib")
 
-# 8. Menguji muat ulang.
+# 10. Menguji muat ulang.
 paket_uji = joblib.load("model_final.joblib")
 contoh = df_test1[FITUR].head(20)
 sama = bool((model.predict(contoh) == paket_uji["model"].predict(contoh)).all()

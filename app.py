@@ -37,7 +37,7 @@ INFO = {
                       "arti": "Rasio kelembapan (turunan suhu dan kelembapan relatif)",
                       "contoh": "0.004250", "desimal": 6},
 }
-# Batas wajar untuk menolak isian tidak masuk akal (pilihan kelompok, bukan dari dataset).
+# Batas wajar untuk menolak isian yang tidak masuk akal (pilihan kelompok, bukan angka dari dataset).
 BATAS = {"Temperature": (-10.0, 50.0), "Humidity": (0.0, 100.0), "Light": (0.0, 100000.0),
          "CO2": (0.0, 10000.0), "HumidityRatio": (0.0, 0.05)}
 HARUS_POSITIF = ("Humidity", "CO2", "HumidityRatio")
@@ -45,24 +45,80 @@ PILIHAN_MANUAL = "(Isi manual)"
 
 CSS = """
 <style>
+html, body, [class*="css"] {
+    background-color: #0b1220;
+    color: #e2e8f0;
+}
+[data-testid="stSidebar"] {
+    background-color: #0b1220;
+    border-right: 1px solid rgba(148,163,184,.16);
+}
 .block-container {padding-top: 1.3rem; padding-bottom: 2rem; max-width: 1180px;}
-.hero {background: linear-gradient(120deg, #0f766e 0%, #0284c7 100%); padding: 1.5rem 1.7rem;
-       border-radius: 18px; color: #ffffff; box-shadow: 0 12px 28px rgba(2,102,150,.25);
-       margin-bottom: 1.1rem;}
-.hero h1 {font-size: 1.6rem; margin: 0 0 .4rem 0; color: #ffffff; font-weight: 700;}
-.hero p {margin: 0; font-size: .95rem; opacity: .95;}
-.hero span.pill {display: inline-block; margin-top: .8rem; padding: .2rem .7rem;
-       border-radius: 999px; background: rgba(255,255,255,.20); font-size: .75rem;
-       letter-spacing: .02em;}
-.badge {display: inline-block; padding: .3rem .8rem; border-radius: 999px; font-size: .85rem;
-        font-weight: 600;}
-.badge-ok {background: #dcfce7; color: #166534;}
-.badge-warn {background: #fef3c7; color: #92400e;}
-.badge-info {background: #e0f2fe; color: #075985;}
-.footer {border-top: 1px solid rgba(148,163,184,.45); margin-top: 1.6rem; padding-top: .9rem;
-         font-size: .8rem; opacity: .85; line-height: 1.6;}
-div[data-testid="stMetric"] {background: rgba(148,163,184,.12); border-radius: 14px;
-         border: 1px solid rgba(148,163,184,.28); padding: .7rem .9rem;}
+.hero {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #0284c7 100%);
+    padding: 1.7rem 1.8rem; border-radius: 18px; color: #ffffff;
+    box-shadow: 0 14px 34px rgba(2,132,199,.30); margin-bottom: 1.1rem;
+}
+.hero h1 {font-size: 1.75rem; margin: 0 0 .35rem 0; color: #ffffff; font-weight: 700;}
+.hero p {margin: 0; font-size: .95rem; opacity: .95; color: #e0f2fe;}
+.hero span.pill {
+    display: inline-block; margin-top: .8rem; padding: .22rem .85rem;
+    border-radius: 999px; background: rgba(255,255,255,.18); font-size: .75rem;
+    letter-spacing: .02em; color: #e0f2fe;
+}
+.badge {display: inline-block; padding: .34rem .9rem; border-radius: 999px;
+        font-size: .85rem; font-weight: 700; margin-right: .4rem;
+        letter-spacing: .02em; white-space: nowrap;}
+.badge-ok {background: rgba(16,185,129,.20); color: #6ee7b7;
+           border: 1px solid rgba(16,185,129,.50);}
+.badge-warn {background: rgba(245,158,11,.16); color: #fcd34d;
+             border: 1px solid rgba(245,158,11,.50);}
+.badge-info {background: rgba(59,130,246,.18); color: #93c5fd;
+             border: 1px solid rgba(59,130,246,.45);}
+.badge-sim {background: rgba(168,85,247,.18); color: #d8b4fe;
+            border: 1px solid rgba(168,85,247,.50);}
+.badge-empty {background: rgba(148,163,184,.08); color: #cbd5e1;
+              border: 1px dashed rgba(148,163,184,.45);
+              border-radius: 14px; padding: 1.1rem 1.4rem;
+              font-size: .92rem; line-height: 1.7;}
+.footer {border-top: 1px solid rgba(148,163,184,.28); margin-top: 1.6rem;
+         padding-top: .9rem; font-size: .8rem; opacity: .85;
+         line-height: 1.6; color: #94a3b8;}
+div[data-testid="stMetric"] {background: rgba(148,163,184,.10); border-radius: 14px;
+         border: 1px solid rgba(148,163,184,.26); padding: .7rem .9rem;}
+div[data-baseweb="input"] input, div[data-baseweb="input"] textarea {
+    color: #e2e8f0 !important; background: rgba(15,23,42,.55) !important;}
+div[data-testid="stSlider"] div[role="slider"] {background: #0f766e;}
+.stButton > button[kind="primary"] {background: linear-gradient(135deg, #059669, #10b981) !important;
+    border: none !important; color: #ffffff !important; font-weight: 700 !important;
+    font-size: 1.05rem !important; padding: .65rem 1.2rem !important;
+    border-radius: 14px !important; box-shadow: 0 4px 14px rgba(16,185,129,.28) !important;}
+.stButton > button[kind="secondary"] {background: rgba(59,130,246,.12) !important;
+    border: 1px solid rgba(59,130,246,.45) !important; color: #bfdbfe !important;
+    font-weight: 600 !important; font-size: 1.0rem !important; padding: .6rem 1.15rem !important;
+    border-radius: 14px !important;}
+.stButton > button:hover {filter: brightness(1.08);}
+
+/* Tombol navigasi sidebar */
+div[class*="st-key-nav_"] .stButton > button {
+    justify-content: flex-start !important; min-height: 3.4rem; width: 100%;
+    background: #111c33 !important; border: 1px solid rgba(148,163,184,.25) !important;
+    color: #cbd5e1 !important; border-radius: 12px !important; box-shadow: none !important;}
+div[class*="st-key-nav_"] .stButton > button p {font-size: 1.15rem !important; font-weight: 600;}
+div[class*="st-key-nav_"] .stButton > button[kind="primary"] {
+    background: #1d4ed8 !important; border: 2px solid #60a5fa !important; color: #ffffff !important;}
+
+/* Tiga tombol bagian Mulai: biru hitam dengan outline biru */
+div[class*="st-key-cta_"] .stButton > button {
+    background: #0a1733 !important; border: 2px solid #3b82f6 !important; color: #ffffff !important;
+    min-height: 3.4rem; border-radius: 14px !important; font-weight: 700 !important;
+    box-shadow: none !important;}
+
+/* Tombol contoh terisi (hijau) dan tidak terisi (merah) */
+div[class*="st-key-contoh_terisi"] .stButton > button {
+    background: #15803d !important; border: 1px solid #22c55e !important; color: #ffffff !important;}
+div[class*="st-key-contoh_kosong"] .stButton > button {
+    background: #b91c1c !important; border: 1px solid #ef4444 !important; color: #ffffff !important;}
 </style>
 """
 
@@ -89,7 +145,29 @@ def ambil_pertama(kamus, *kunci, bawaan="-"):
     return bawaan
 
 
+def rasio_kelembapan(suhu, kelembapan_pct, p_atm=1013.25):
+    """Menghitung HumidityRatio (kg/kg) dari suhu dan kelembapan relatif (tekanan uap setara)."""
+    if kelembapan_pct <= 0:
+        return 0.0
+    e_s = 6.112 * math.exp(17.67 * suhu / (suhu + 243.5))
+    e = kelembapan_pct / 100.0 * e_s
+    return 0.622 * e / (p_atm - e)
+
+
 # ---------------------------------------------------------------- halaman
+COL_HEAD = ["Waktu (UTC)", "Sumber input", "Status", "Kelas", "Prob. Terisi (%)",
+            "Prob. Tidak terisi (%)", "Temperature (°C)", "Humidity (%)",
+            "Light (Lux)", "CO2 (ppm)", "HumidityRatio (kg/kg)"]
+
+if "halaman" not in st.session_state:
+    st.session_state["halaman"] = "Beranda"
+
+
+def pilih_halaman(halaman):
+    """Callback tombol: Streamlit otomatis memuat ulang halaman sesudahnya."""
+    st.session_state["halaman"] = halaman
+
+
 st.set_page_config(page_title="Deteksi Kehadiran Penghuni Ruangan", page_icon="🏢",
                    layout="wide", initial_sidebar_state="expanded")
 st.markdown(CSS, unsafe_allow_html=True)
@@ -144,7 +222,7 @@ st.session_state["contoh_nyata"] = contoh_nyata
 daftar_pilihan = [PILIHAN_MANUAL] + list(contoh_nyata)
 
 if not contoh_nyata:
-    st.warning("Model ini belum memuat contoh nyata dan keterangan evaluasi. Jalankan "
+    st.warning("Model ini belum memuat contoh nyata, evaluasi, dan keterangan lain. Jalankan "
                "`train_model.py` versi terbaru, lalu unggah ulang `model_final.joblib`.")
 
 if "history" not in st.session_state:
@@ -159,6 +237,7 @@ if any(f"input_{f}" not in st.session_state for f in FITUR):
 
 
 def isi_dari_contoh():
+    """Callback: mengisi formulir dari contoh nyata yang dipilih."""
     contoh = st.session_state.get("contoh_nyata", {}).get(st.session_state.get("pilihan_contoh"))
     if contoh:
         for f in FITUR:
@@ -166,13 +245,25 @@ def isi_dari_contoh():
 
 
 def kosongkan_input():
+    """Callback: mengosongkan seluruh isian formulir."""
     for f in FITUR:
         st.session_state[f"input_{f}"] = ""
     st.session_state["pilihan_contoh"] = PILIHAN_MANUAL
 
 
 def hapus_riwayat():
+    """Callback: menghapus seluruh riwayat sesi."""
     st.session_state["history"] = []
+
+
+def isi_contoh_terisi():
+    st.session_state["pilihan_contoh"] = "Contoh terisi (Test 2)"
+    isi_dari_contoh()
+
+
+def isi_contoh_kosong():
+    st.session_state["pilihan_contoh"] = "Contoh kosong (Test 2)"
+    isi_dari_contoh()
 
 
 # ---------------------------------------------------------------- fungsi bantu
@@ -244,35 +335,111 @@ def buat_interpretasi(nilai, kelas):
         return []
 
 
-# ---------------------------------------------------------------- sidebar
-with st.sidebar:
-    st.markdown("### Ringkasan model")
-    st.write(f"**Algoritma:** {info_model.get('algoritma', 'Random Forest')}")
-    st.write(f"**Data latih:** {fmt(info_model.get('jumlah_data_latih', 0), 0)} baris")
-    st.write(f"**Periode latih:** {info_model.get('periode_latih', '-')}")
-    st.caption(teks_id_model)
-    st.divider()
-    st.markdown("### Cara pakai")
-    st.write("1. Pilih contoh nyata atau isi manual lima sensor.")
-    st.write("2. Tekan **Prediksi status ruangan**.")
-    st.write("3. Baca peluang terisi dan bandingkan dengan label dataset.")
-    st.divider()
-    st.markdown("### Identitas")
-    st.write(f"{NAMA_KELOMPOK}  \n{NAMA_MK} · {KAMPUS}")
-    if DOSEN_PENGAMPU:
-        st.caption(f"Dosen: {DOSEN_PENGAMPU}")
-    if URL_REPOSITORY:
-        st.caption(f"Repo: {URL_REPOSITORY}")
-    st.divider()
-    st.caption("Aplikasi simulasi berbasis data historis UCI (2015), bukan pembacaan sensor "
-               "real-time.")
+# ---------------------------------------------------------------- sidebar (navigasi utama)
+st.sidebar.markdown("### Halaman")
+DAFTAR_HALAMAN = [("Beranda", "🏠"), ("Prediksi", "🔮"), ("Riwayat", "🕘"),
+                  ("Evaluasi Model", "📊"), ("Tentang", "ℹ️")]
+for i, (nama_halaman, emoji) in enumerate(DAFTAR_HALAMAN):
+    st.sidebar.button(
+        f"{emoji}  {nama_halaman}", key=f"nav_{i}", use_container_width=True,
+        type="primary" if st.session_state["halaman"] == nama_halaman else "secondary",
+        on_click=pilih_halaman, args=(nama_halaman,))
+st.sidebar.divider()
+st.sidebar.markdown("### Ringkasan model")
+st.sidebar.write(f"**Algoritma:** {info_model.get('algoritma', 'Random Forest')}")
+st.sidebar.write(f"**Data latih:** {fmt(info_model.get('jumlah_data_latih', 0), 0)} baris")
+st.sidebar.write(f"**Periode latih:** {info_model.get('periode_latih', '-')}")
+jumlah_kelas = {int(k): v for k, v in paket.get("jumlah_kelas", {}).items()}
+if jumlah_kelas:
+    st.sidebar.write(f"**Terisi (kelas 1):** {fmt(jumlah_kelas.get(1, 0), 0)} baris  \n"
+                     f"**Tidak terisi (kelas 0):** {fmt(jumlah_kelas.get(0, 0), 0)} baris")
+st.sidebar.caption(teks_id_model)
+st.sidebar.divider()
+st.sidebar.markdown("### Identitas")
+st.sidebar.write(f"{NAMA_KELOMPOK}  \n{NAMA_MK} · {KAMPUS}")
+if DOSEN_PENGAMPU:
+    st.sidebar.caption(f"Dosen: {DOSEN_PENGAMPU}")
+if URL_REPOSITORY:
+    st.sidebar.caption(f"Repo: {URL_REPOSITORY}")
+st.sidebar.divider()
+st.sidebar.caption("Aplikasi simulasi berbasis data historis UCI (2015), bukan pembacaan sensor "
+                   "real-time.")
 
-# ---------------------------------------------------------------- tab
-tab_prediksi, tab_riwayat, tab_evaluasi, tab_tentang = st.tabs(
-    ["🔎 Prediksi", "🕘 Riwayat", "📊 Evaluasi Model", "ℹ️ Tentang"])
+# ---------------------------------------------------------------- konten halaman
+optimasi = paket.get("optimasi") or {}
+df_contoh = pd.DataFrame([
+    {"Waktu": "2015-02-04 17:51:00",
+     "Suhu (°C)": fmt(23.18, 2), "Kelembapan (%)": fmt(27.272, 2),
+     "Light (Lux)": fmt(426, 1), "CO2 (ppm)": fmt(721.25, 1),
+     "HumidityRatio (kg/kg)": fmt(0.004792988, 6),
+     "Status dataset": "Terisi (1)"},
+    {"Waktu": "2015-02-04 18:07:00",
+     "Suhu (°C)": fmt(23.00, 2), "Kelembapan (%)": fmt(27.20, 2),
+     "Light (Lux)": fmt(0.0, 1), "CO2 (ppm)": fmt(681.5, 1),
+     "HumidityRatio (kg/kg)": fmt(0.004727951, 6),
+     "Status dataset": "Tidak terisi (0)"},
+    {"Waktu": "2015-02-04 20:10:00",
+     "Suhu (°C)": fmt(21.79, 2), "Kelembapan (%)": fmt(27.05, 2),
+     "Light (Lux)": fmt(0.0, 1), "CO2 (ppm)": fmt(531.0, 1),
+     "HumidityRatio (kg/kg)": fmt(0.004365912, 6),
+     "Status dataset": "Terisi (1)"},
+    {"Waktu": "2015-02-04 20:19:59",
+     "Suhu (°C)": fmt(21.70, 2), "Kelembapan (%)": fmt(26.89, 2),
+     "Light (Lux)": fmt(0.0, 1), "CO2 (ppm)": fmt(530.0, 1),
+     "HumidityRatio (kg/kg)": fmt(0.004315936, 6),
+     "Status dataset": "Terisi (1)"},
+    {"Waktu": "2015-02-02 14:19:00",
+     "Suhu (°C)": fmt(23.70, 2), "Kelembapan (%)": fmt(26.272, 2),
+     "Light (Lux)": fmt(585.2, 1), "CO2 (ppm)": fmt(749.2, 1),
+     "HumidityRatio (kg/kg)": fmt(0.004764163, 6),
+     "Status dataset": "Terisi (1)"},
+    {"Waktu": "2015-02-11 15:23:59",
+     "Suhu (°C)": fmt(21.89, 2), "Kelembapan (%)": fmt(31.55, 2),
+     "Light (Lux)": fmt(436.5, 1), "CO2 (ppm)": fmt(1047, 1),
+     "HumidityRatio (kg/kg)": fmt(0.005129660, 6),
+     "Status dataset": "Tidak terisi (0)"},
+])
 
-# ================= TAB 1: PREDIKSI
-with tab_prediksi:
+def render_beranda():
+    st.markdown("#### Aplikasi ini memperkirakan kehadiran penghuni ruang kantor")
+    st.write("Modelnya **Random Forest** yang dilatih dari lima sensor lingkungan sekitar satu "
+             "ruang kantor di Februari 2015: suhu, kelembapan relatif, intensitas cahaya, "
+             "konsentrasi karbon dioksida, dan rasio kelembapan. Data sumbernya berasal dari "
+             "UCI Occupancy Detection — berapa jumlah baris dan distribusi kelasnya ditampilkan "
+             "di bagian **Data**.")
+    st.write("Hasilnya bukan kepastian, melainkan peluang berapa besar ruangan sedang terisi.")
+    st.markdown("#### Cara kerja singkat")
+    st.write("- Pilih **Contoh nyata** dari berkas Test 2 atau isi kelima nilai sensor secara manual.")
+    st.write("- Tekan **Prediksi status ruangan**. Aplikasi memeriksa nilai konsisten "
+             "(HumidityRatio).")
+    st.write("- Lihat **peluang terisi**, bandingkan dengan label dataset, dan simulasikan ambang keputusan.")
+    st.write("- Catatan riwayat dan metrik lengkap di tab **Riwayat** dan **Evaluasi Model**.")
+
+    st.markdown("#### Contoh baris dataset")
+    st.caption("Contoh baris dari ketiga berkas: `datatraining.txt` (data latih), "
+               "`datatest.txt` (uji sebelum data latih), dan `datatest2.txt` (uji sesudah). "
+               "Beberapa baris bernilai Light atau CO2 = 0 karena sensor tidak terbaca saat "
+               "ruangan kosong.")
+    st.dataframe(df_contoh, hide_index=True)
+
+    st.markdown("#### Mulai")
+    st.caption("Tombol CTA di bawah ini adalah penjelasan singkat tentang prediksi — tombolnya "
+               "benar-benar membuka halaman yang Anda butuhkan.")
+    kol_a, kol_b, kol_c = st.columns(3)
+    with kol_a:
+        st.button("▶ Masuk ke Prediksi", key="cta_prediksi", use_container_width=True,
+                  on_click=pilih_halaman, args=("Prediksi",))
+    with kol_b:
+        st.button("📊 Lihat Evaluasi Model", key="cta_evaluasi", use_container_width=True,
+                  on_click=pilih_halaman, args=("Evaluasi Model",))
+    with kol_c:
+        st.button("ℹ️ Buka Tab Tentang", key="cta_tentang", use_container_width=True,
+                  on_click=pilih_halaman, args=("Tentang",))
+    st.caption("Tombol CTA di atas hanya membuka halaman yang sesuai — pindah manual lewat "
+               "pilihan sidebar jika perlu.")
+
+
+def render_prediksi():
     st.markdown("##### Langkah 1 — Pilih contoh nyata (opsional)")
     kol_pilih, kol_kosong = st.columns([3, 1])
     with kol_pilih:
@@ -281,6 +448,16 @@ with tab_prediksi:
     with kol_kosong:
         st.write("")
         st.button("Kosongkan input", on_click=kosongkan_input, use_container_width=True)
+
+    kol_isi1, kol_isi2, _ = st.columns([2, 2, 6])
+    with kol_isi1:
+        if "Contoh terisi (Test 2)" in contoh_nyata:
+            st.button("✔ Isi contoh terisi", key="contoh_terisi", on_click=isi_contoh_terisi,
+                      use_container_width=True)
+    with kol_isi2:
+        if "Contoh kosong (Test 2)" in contoh_nyata:
+            st.button("✖ Isi contoh tidak terisi", key="contoh_kosong",
+                      on_click=isi_contoh_kosong, use_container_width=True)
 
     contoh_terpilih = contoh_nyata.get(st.session_state["pilihan_contoh"])
     if contoh_terpilih:
@@ -324,11 +501,14 @@ with tab_prediksi:
             p0 = float(min(max(proba[0], 0.0), 1.0))
             cocok = cari_contoh_cocok(nilai)
             waktu = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+            hr_selisih = abs(rasio_kelembapan(nilai["Temperature"], nilai["Humidity"])
+                             - nilai["HumidityRatio"])
             st.session_state["hasil"] = {
                 "kelas": kelas, "p1": p1, "p0": p0, "nilai": nilai, "waktu": waktu,
                 "cocok_nama": cocok["nama"] if cocok else None,
                 "cocok_waktu": cocok["waktu"] if cocok else None,
                 "cocok_label": cocok["label_sebenarnya"] if cocok else None,
+                "hr_selisih": hr_selisih,
             }
             st.session_state["history"].insert(0, {
                 "Waktu (UTC)": waktu,
@@ -346,7 +526,8 @@ with tab_prediksi:
 
     hasil = st.session_state.get("hasil")
     if not hasil:
-        st.info("Belum ada prediksi. Isi formulir di atas lalu tekan tombol **Prediksi status ruangan**.")
+        st.info("Belum ada prediksi. Isi formulir di atas lalu tekan tombol **Prediksi status "
+                "ruangan**.")
     elif hasil.get("galat"):
         st.error("Isian belum dapat diproses. Perbaiki hal berikut:")
         for pesan in hasil["galat"]:
@@ -354,15 +535,15 @@ with tab_prediksi:
     else:
         kelas, p1, p0 = hasil["kelas"], hasil["p1"], hasil["p0"]
         nilai = hasil["nilai"]
-        warna = "normal" if kelas == 1 else "off"
+        ambang = float(st.session_state.get("slider_threshold", 0.5))
 
-        kol_hasil, kol_angka = st.columns([1.5, 1])
+        kol_hasil, kol_angka = st.columns([1.6, 1])
         with kol_hasil:
             if kelas == 1:
                 st.success(f"### Ruangan {nama_kelas[kelas].upper()}")
             else:
                 st.info(f"### Ruangan {nama_kelas[kelas].upper()}")
-            st.caption(f"Ambang keputusan 0,5: peluang terisi 50% atau lebih dibaca TERISI. "
+            st.caption(f"Ambang model final 0,5: peluang terisi 50% atau lebih dibaca TERISI. "
                        f"Waktu prediksi (UTC): {hasil['waktu']}.")
         with kol_angka:
             st.metric("Peluang terisi (1)", f"{fmt(p1 * 100, 2)} %")
@@ -370,6 +551,18 @@ with tab_prediksi:
 
         st.progress(p1, text=f"Terisi (1): {fmt(p1 * 100, 2)}%")
         st.progress(p0, text=f"Tidak terisi (0): {fmt(p0 * 100, 2)}%")
+
+        st.markdown("###### Simulasi ambang keputusan")
+        st.slider("Simulasi ambang keputusan (hanya simulasi; model tetap 0,5)", 0.05, 0.95,
+                  float(ambang), 0.05, key="slider_threshold")
+        label_simulasi = nama_kelas[1 if p1 >= ambang else 0]
+        kol_sim, _ = st.columns([1, 4])
+        with kol_sim:
+            if p1 >= ambang:
+                st.success(f"Perkiraan dengan ambang ini: ruangan {label_simulasi.upper()}")
+            else:
+                st.info(f"Perkiraan dengan ambang ini: ruangan {label_simulasi.upper()}")
+        st.caption(f"Peluang terisi {fmt(p1 * 100, 2)}%; ambang = {fmt(ambang * 100, 0)}%.")
 
         st.markdown("###### Perbandingan dengan label dataset")
         if hasil["cocok_nama"]:
@@ -392,6 +585,16 @@ with tab_prediksi:
             st.write("Nilai isian tidak sama persis dengan contoh dari dataset, sehingga hasil "
                      "tidak dapat dibandingkan dengan label asli.")
 
+        hr_selisih = hasil.get("hr_selisih")
+        if hr_selisih is not None:
+            if abs(hr_selisih) <= 0.0004:
+                st.caption(f"✅ Konsistensi HumidityRatio: selisih {hr_selisih:.6f} kg/kg — "
+                           "sesuai pembacaan sensor.")
+            else:
+                st.warning(f"⚠️ Konsistensi HumidityRatio: selisih {hr_selisih:.6f} kg/kg "
+                           "(rumus tekanan uap setara). Pembacaan sensor kemungkinan tidak "
+                           "konsisten.")
+
         luar = [f for f in FITUR if not (rentang[f][0] <= nilai[f] <= rentang[f][1])]
         if luar:
             st.warning("Nilai berikut di luar rentang data latih, sehingga hasil kurang dapat "
@@ -410,44 +613,58 @@ with tab_prediksi:
 
         st.caption(teks_id_model)
 
-# ================= TAB 2: RIWAYAT
-with tab_riwayat:
+
+def render_riwayat():
     st.markdown("##### Riwayat prediksi sesi ini")
     st.info("Riwayat hanya tersimpan sementara pada sesi browser ini dan hilang jika halaman "
-            "di-refresh atau tab ditutup. Gunakan tombol unduh untuk menyimpannya. "
-            "Semua stempel waktu memakai zona waktu UTC.")
-    riwayat = st.session_state["history"]
-    if not riwayat:
-        st.write("Belum ada catatan. Jalankan prediksi pada tab Prediksi, hasilnya akan tercatat di sini.")
+            "di-refresh atau tab ditutup. Gunakan tombol unduh untuk menyimpannya. Semua stempel "
+            "waktu memakai zona waktu UTC.")
+    riwayat = st.session_state.get("history", [])
+    df_riwayat = pd.DataFrame(riwayat, columns=COL_HEAD)
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Total catatan", fmt(len(df_riwayat), 0))
+    m2.metric("Terisi (1)", fmt(int((df_riwayat["Kelas"] == 1).sum()), 0))
+    m3.metric("Tidak terisi (0)", fmt(int((df_riwayat["Kelas"] == 0).sum()), 0))
+
+    f1, f2, f3 = st.columns([1.4, 1, 1])
+    with f1:
+        kata_kunci = st.text_input("Cari (waktu, nilai sensor, atau status)",
+                                  key="cari_riwayat").strip()
+    with f2:
+        filter_status = st.selectbox("Filter status", ["Semua", "Terisi", "Tidak terisi"],
+                                     key="filter_status")
+    with f3:
+        prob_min = st.slider("Probabilitas terisi minimum (%)", 0, 100, 0, key="prob_min")
+
+    tersaring = df_riwayat.copy()
+    if filter_status != "Semua":
+        tersaring = tersaring[tersaring["Status"] == filter_status]
+    if prob_min > 0:
+        tersaring = tersaring[tersaring["Prob. Terisi (%)"] >= prob_min]
+    if kata_kunci:
+        kena = tersaring.astype(str).apply(
+            lambda kol: kol.str.contains(kata_kunci, case=False, na=False)).any(axis=1)
+        tersaring = tersaring[kena]
+
+    st.caption(f"Menampilkan {fmt(len(df_riwayat), 0)} dari {fmt(len(df_riwayat), 0)} catatan.")
+    st.dataframe(df_riwayat, hide_index=True)
+
+    if not len(riwayat):
+        st.markdown(
+            '<div class="badge-empty" style="width:100%;box-sizing:border-box;"><b>Belum ada '
+            'prediksi.</b> Isi formulir di tab Prediksi, hasilnya akan tercatat di sini. '
+            'Prediksi ini hanya tersimpan sesaat di sesi browser ini — jika halaman di-refresh atau '
+            'tab ditutup, riwayat akan hilang.</div>', unsafe_allow_html=True)
     else:
-        df_riwayat = pd.DataFrame(riwayat)
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Total catatan", fmt(len(df_riwayat), 0))
-        m2.metric("Terisi (1)", fmt(int((df_riwayat["Kelas"] == 1).sum()), 0))
-        m3.metric("Tidak terisi (0)", fmt(int((df_riwayat["Kelas"] == 0).sum()), 0))
-
-        f1, f2, f3 = st.columns([1.4, 1, 1])
-        with f1:
-            kata_kunci = st.text_input("Cari (waktu, nilai sensor, atau status)",
-                                      key="cari_riwayat").strip()
-        with f2:
-            filter_status = st.selectbox("Filter status", ["Semua", "Terisi", "Tidak terisi"],
-                                         key="filter_status")
-        with f3:
-            prob_min = st.slider("Probabilitas terisi minimum (%)", 0, 100, 0, key="prob_min")
-
-        tersaring = df_riwayat.copy()
-        if filter_status != "Semua":
-            tersaring = tersaring[tersaring["Status"] == filter_status]
-        if prob_min > 0:
-            tersaring = tersaring[tersaring["Prob. Terisi (%)"] >= prob_min]
-        if kata_kunci:
-            kena = tersaring.astype(str).apply(
-                lambda kol: kol.str.contains(kata_kunci, case=False, na=False)).any(axis=1)
-            tersaring = tersaring[kena]
-
-        st.caption(f"Menampilkan {fmt(len(tersaring), 0)} dari {fmt(len(df_riwayat), 0)} catatan.")
-        st.dataframe(tersaring, hide_index=True)
+        if len(riwayat) > 0:
+            st.markdown("**Ringkasan prediksi sesi ini**")
+            df_bar = df_riwayat["Status"].value_counts().rename_axis("Status").reset_index(name="Jumlah")
+            st.bar_chart(df_bar.set_index("Status"))
+            st.caption("Jumlah prediksi per kelas pada sesi ini.")
+            st.line_chart(pd.DataFrame({
+                "Probabilitas terisi (%)": [r["Prob. Terisi (%)"] for r in riwayat]},
+                index=[f"Prediksi {i+1}" for i in range(len(riwayat))]))
+            st.caption("Probabilitas terisi per prediksi selama sesi ini.")
 
         kol_unduh, kol_hapus = st.columns(2)
         with kol_unduh:
@@ -459,8 +676,8 @@ with tab_riwayat:
             st.button("🗑 Hapus riwayat", on_click=hapus_riwayat, use_container_width=True,
                       help="Menghapus seluruh catatan riwayat pada sesi ini secara permanen.")
 
-# ================= TAB 3: EVALUASI MODEL
-with tab_evaluasi:
+
+def render_evaluasi():
     st.markdown("##### Evaluasi model final")
     st.write("Model final memakai **Random Forest** dengan kelas positif **1 (terisi)**. Kedua "
              "berkas uji dilaporkan terpisah dan tidak dipakai untuk memilih fitur atau parameter.")
@@ -613,8 +830,8 @@ with tab_evaluasi:
         st.write("- **ROC-AUC** dan **PR-AP**: kemampuan memisahkan kedua kelas pada berbagai "
                  "ambang; PR-AP lebih peka terhadap kelas terisi yang jumlahnya lebih sedikit.")
 
-# ================= TAB 4: TENTANG
-with tab_tentang:
+
+def render_tentang():
     st.markdown("##### Tentang aplikasi dan tugas")
     st.write("Aplikasi ini dibuat sebagai bagian dari tugas Final Project (UAS) mata kuliah "
              f"{NAMA_MK}, Program Studi Teknik Informatika, Fakultas Teknik dan Komputer, "
@@ -653,6 +870,9 @@ with tab_tentang:
              "data latih), dan `datatest2.txt` (9.752 baris, periode sesudah data latih). Satu "
              "baris adalah pembacaan gabungan sensor pada sekitar satu menit di satu ruang kantor, "
              "beserta status ada atau tidaknya penghuni.")
+    st.write("Catatan: pada data latih terdapat beberapa baris bernilai Light atau CO2 sama "
+             "dengan 0 — kondisi sensor tidak terbaca saat ruangan kosong, bukan nilai yang "
+             "harus diisikan.")
 
     kamus = [{"Kolom": "date", "Arti": "Waktu pengukuran",
               "Satuan / nilai": "tahun-bulan-tanggal jam:menit:detik",
@@ -665,19 +885,29 @@ with tab_tentang:
                                             f"{fmt(atas, INFO[f]['desimal'])}",
                       "Peran": "Fitur (X)"})
     kamus.append({"Kolom": "Occupancy", "Arti": "Status hunian ruangan",
-                  "Satuan / nilai": "0 = tidak terisi, 1 = terisi",
-                  "Rentang data latih": "0 dan 1", "Peran": "Target (y)"})
+                  "Satuan / nilai": "0 = tidak terisi, 1 = terisi", "Rentang data latih": "0 dan 1",
+                  "Peran": "Target (y)"})
     st.dataframe(pd.DataFrame(kamus), hide_index=True)
 
+    st.markdown("#### Contoh baris dataset")
+    st.caption("Nilai ditampilkan sesuai satuan: Suhu 2 desimal, Kelembapan 2 desimal, Light/CO2 "
+               "1 desimal, HumidityRatio 6 desimal. Beberapa baris data latih berisi Light atau "
+               "CO2 bernilai 0 — kondisi sensor tidak terbaca saat ruangan kosong.")
+    st.dataframe(df_contoh, hide_index=True)
+
     st.markdown("##### Metodologi")
-    st.write("- **Pembagian data**: tiga berkas bawaan dipertahankan sesuai fungsinya "
-             "(latih, uji sebelum, uji sesudah), tanpa digabung lalu diacak.")
+    st.write("- **Pembagian data**: tiga berkas bawaan dipertahankan sesuai fungsinya (latih, "
+             "uji sebelum, uji sesudah), tanpa digabung lalu diacak.")
     st.write("- **Validasi**: TimeSeriesSplit (validasi silang berurutan) pada data latih; fold "
              "tanpa kelas terisi dilewati. Metrik utama F1 kelas terisi.")
     st.write("- **Perbandingan algoritma**: Logistic Regression, Decision Tree, dan Random Forest "
              "dengan pipeline dan lipatan yang sama.")
     if optimasi:
         st.write("- **Optimasi**: GridSearchCV pada data latih dengan metrik F1 kelas terisi.")
+    st.write(f"- **Distribusi kelas latih**: {jumlah_kelas.get(1, 0)} baris Terisi dan "
+             f"{jumlah_kelas.get(0, 0)} baris Kosong, dengan ringkasan statistik tiap fitur "
+             "(min, Q1, median, Q3, maks) di bagian Data pada `train_model.py` dan `distribusi` "
+             "pada paket model.")
     st.write("- **Model final**: Random Forest, konfigurasi terkunci n_estimators=300, "
              "max_depth=5, min_samples_leaf=5 (Tahap 13 notebook). Ambang keputusan 0,5.")
     st.write("- **Pencegahan kebocoran**: kolom `date` tidak dipakai sebagai fitur, dan data uji "
@@ -694,7 +924,18 @@ with tab_tentang:
     st.write("Pembuatan kode aplikasi ini dibantu AI (Claude, Anthropic). Rincian pembagian kerja "
              "tercantum pada Pernyataan Penggunaan AI Generatif di notebook dan laporan.")
 
-# ---------------------------------------------------------------- footer
+
+if st.session_state["halaman"] == "Beranda":
+    render_beranda()
+elif st.session_state["halaman"] == "Prediksi":
+    render_prediksi()
+elif st.session_state["halaman"] == "Riwayat":
+    render_riwayat()
+elif st.session_state["halaman"] == "Evaluasi Model":
+    render_evaluasi()
+elif st.session_state["halaman"] == "Tentang":
+    render_tentang()
+
 st.markdown(
     '<div class="footer">'
     f'<b>{teks_id_model}</b> &nbsp;|&nbsp; '
