@@ -183,7 +183,9 @@ st.markdown(
 )
 
 # ---------------------------------------------------------------- memuat model
-if not Path("model_final.joblib").is_file():
+BERKAS_MODEL = Path(__file__).resolve().parent / "model_final.joblib"
+
+if not BERKAS_MODEL.is_file():
     st.error("Model belum tersedia. Jalankan `python train_model.py` lebih dahulu, lalu letakkan "
              "`model_final.joblib` di folder yang sama dengan `app.py`.")
     st.stop()
@@ -191,7 +193,7 @@ if not Path("model_final.joblib").is_file():
 
 @st.cache_resource(show_spinner="Memuat model...")
 def muat_model():
-    return joblib.load("model_final.joblib")
+    return joblib.load(BERKAS_MODEL)
 
 
 try:
@@ -405,8 +407,8 @@ def render_beranda():
     st.write("Modelnya **Random Forest** yang dilatih dari lima sensor lingkungan sekitar satu "
              "ruang kantor di Februari 2015: suhu, kelembapan relatif, intensitas cahaya, "
              "konsentrasi karbon dioksida, dan rasio kelembapan. Data sumbernya berasal dari "
-             "UCI Occupancy Detection — berapa jumlah baris dan distribusi kelasnya ditampilkan "
-             "di bagian **Data**.")
+             "UCI Occupancy Detection; jumlah baris dan distribusi kelasnya dijelaskan di halaman "
+             "**Tentang**.")
     st.write("Hasilnya bukan kepastian, melainkan peluang berapa besar ruangan sedang terisi.")
     st.markdown("#### Cara kerja singkat")
     st.write("- Pilih **Contoh nyata** dari berkas Test 2 atau isi kelima nilai sensor secara manual.")
@@ -418,13 +420,11 @@ def render_beranda():
     st.markdown("#### Contoh baris dataset")
     st.caption("Contoh baris dari ketiga berkas: `datatraining.txt` (data latih), "
                "`datatest.txt` (uji sebelum data latih), dan `datatest2.txt` (uji sesudah). "
-               "Beberapa baris bernilai Light atau CO2 = 0 karena sensor tidak terbaca saat "
-               "ruangan kosong.")
+               "Nilai Light = 0 berarti tidak ada cahaya yang terukur.")
     st.dataframe(df_contoh, hide_index=True)
 
     st.markdown("#### Mulai")
-    st.caption("Tombol CTA di bawah ini adalah penjelasan singkat tentang prediksi — tombolnya "
-               "benar-benar membuka halaman yang Anda butuhkan.")
+    st.caption("Pilih halaman yang ingin dibuka.")
     kol_a, kol_b, kol_c = st.columns(3)
     with kol_a:
         st.button("▶ Masuk ke Prediksi", key="cta_prediksi", use_container_width=True,
@@ -435,8 +435,6 @@ def render_beranda():
     with kol_c:
         st.button("ℹ️ Buka Tab Tentang", key="cta_tentang", use_container_width=True,
                   on_click=pilih_halaman, args=("Tentang",))
-    st.caption("Tombol CTA di atas hanya membuka halaman yang sesuai — pindah manual lewat "
-               "pilihan sidebar jika perlu.")
 
 
 def render_prediksi():
@@ -646,8 +644,8 @@ def render_riwayat():
             lambda kol: kol.str.contains(kata_kunci, case=False, na=False)).any(axis=1)
         tersaring = tersaring[kena]
 
-    st.caption(f"Menampilkan {fmt(len(df_riwayat), 0)} dari {fmt(len(df_riwayat), 0)} catatan.")
-    st.dataframe(df_riwayat, hide_index=True)
+    st.caption(f"Menampilkan {fmt(len(tersaring), 0)} dari {fmt(len(df_riwayat), 0)} catatan.")
+    st.dataframe(tersaring, hide_index=True)
 
     if not len(riwayat):
         st.markdown(
@@ -870,9 +868,8 @@ def render_tentang():
              "data latih), dan `datatest2.txt` (9.752 baris, periode sesudah data latih). Satu "
              "baris adalah pembacaan gabungan sensor pada sekitar satu menit di satu ruang kantor, "
              "beserta status ada atau tidaknya penghuni.")
-    st.write("Catatan: pada data latih terdapat beberapa baris bernilai Light atau CO2 sama "
-             "dengan 0 — kondisi sensor tidak terbaca saat ruangan kosong, bukan nilai yang "
-             "harus diisikan.")
+    st.write("Catatan: banyak baris data latih bernilai Light = 0, yaitu tidak ada cahaya yang "
+             "terukur. CO2 tidak pernah bernilai 0 (terendah 412,75 ppm).")
 
     kamus = [{"Kolom": "date", "Arti": "Waktu pengukuran",
               "Satuan / nilai": "tahun-bulan-tanggal jam:menit:detik",
@@ -891,8 +888,8 @@ def render_tentang():
 
     st.markdown("#### Contoh baris dataset")
     st.caption("Nilai ditampilkan sesuai satuan: Suhu 2 desimal, Kelembapan 2 desimal, Light/CO2 "
-               "1 desimal, HumidityRatio 6 desimal. Beberapa baris data latih berisi Light atau "
-               "CO2 bernilai 0 — kondisi sensor tidak terbaca saat ruangan kosong.")
+               "1 desimal, HumidityRatio 6 desimal. Nilai Light = 0 berarti tidak ada cahaya "
+               "yang terukur.")
     st.dataframe(df_contoh, hide_index=True)
 
     st.markdown("##### Metodologi")
@@ -905,9 +902,7 @@ def render_tentang():
     if optimasi:
         st.write("- **Optimasi**: GridSearchCV pada data latih dengan metrik F1 kelas terisi.")
     st.write(f"- **Distribusi kelas latih**: {jumlah_kelas.get(1, 0)} baris Terisi dan "
-             f"{jumlah_kelas.get(0, 0)} baris Kosong, dengan ringkasan statistik tiap fitur "
-             "(min, Q1, median, Q3, maks) di bagian Data pada `train_model.py` dan `distribusi` "
-             "pada paket model.")
+             f"{jumlah_kelas.get(0, 0)} baris Kosong.")
     st.write("- **Model final**: Random Forest, konfigurasi terkunci n_estimators=300, "
              "max_depth=5, min_samples_leaf=5 (Tahap 13 notebook). Ambang keputusan 0,5.")
     st.write("- **Pencegahan kebocoran**: kolom `date` tidak dipakai sebagai fitur, dan data uji "

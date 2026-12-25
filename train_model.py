@@ -119,7 +119,7 @@ for nama, d in [("Test 1", df_test1), ("Test 2", df_test2)]:
 
 # 4. Optimasi parameter dengan GridSearchCV pada data latih (bukti optimasi untuk laporan).
 #    Grid kecil: max_depth x min_samples_leaf; n_estimators tetap 300 agar konfigurasi final
-#    tetap sama dengan notebook. Lipatan tanpa kelas terisi dilewati (aktu seperti sebelumnya).
+#    tetap sama dengan notebook. Lipatan tanpa kelas terisi dilewati (sama seperti notebook).
 fold_cv = [(i, tr, va) for i, (tr, va) in enumerate(TimeSeriesSplit(n_splits=5).split(df_train), start=1)
            if df_train[TARGET].iloc[va].sum() > 0]
 print("\nLipatan CV untuk GridSearchCV:", [i for i, _, _ in fold_cv])
@@ -245,8 +245,8 @@ distribusi = {
         "datatest.txt": buat_distribusi(df_test1, "datatest.txt"),
         "datatest2.txt": buat_distribusi(df_test2, "datatest2.txt"),
     },
-    "catatan": "Banyak baris pada data latih berisi Light atau CO2 bernilai 0, yaitu kondisi "
-               "sensor tidak terbaca saat ruangan kosong; bukan nilai yang perlu diisikan.",
+    "catatan": "Banyak baris pada data latih bernilai Light = 0 (tidak ada cahaya yang "
+               "terukur). CO2 tidak pernah bernilai 0.",
 }
 
 # 9. Menyimpan paket model beserta keterangan untuk aplikasi.
