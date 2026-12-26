@@ -134,6 +134,16 @@ div[data-testid="stMetric"], div[data-testid="stForm"], div[data-testid="stExpan
 div[class*="st-key-nav_"] .stButton > button {background: #1f2940 !important;}
 div[class*="st-key-nav_"] .stButton > button[kind="primary"] {
     background: #0f766e !important; border-color: #2dd4bf !important;}
+
+/* Tombol contoh ketiga dan Reset */
+div[class*="st-key-contoh_co2"] .stButton > button {background: #b45309 !important; color: #fff !important;}
+/* Animasi */
+.stButton > button {transition: transform .15s ease, box-shadow .15s ease, filter .15s ease !important;}
+.stButton > button:hover {transform: translateY(-3px); box-shadow: 0 8px 18px rgba(0,0,0,.45) !important;}
+.stButton > button:active {transform: scale(.95);}
+@keyframes muncul {from {opacity: 0; transform: translateY(18px) scale(.96);} to {opacity: 1; transform: none;}}
+.kartu-hasil, img[alt^="Ruangan"] {animation: muncul .6s ease both;}
+@media (prefers-reduced-motion: reduce) {* {animation: none !important; transition: none !important;}}
 </style>
 """
 
@@ -266,6 +276,8 @@ def kosongkan_input():
     for f in FITUR:
         st.session_state[f"input_{f}"] = ""
     st.session_state["pilihan_contoh"] = PILIHAN_MANUAL
+    st.session_state.pop("hasil", None)
+    st.toast("Formulir dikosongkan", icon="🔄")
 
 
 def hapus_riwayat():
@@ -273,14 +285,12 @@ def hapus_riwayat():
     st.session_state["history"] = []
 
 
-def isi_contoh_terisi():
-    st.session_state["pilihan_contoh"] = "Contoh terisi (Test 2)"
+def isi_contoh(nama):
+    """Callback tombol contoh: isi formulir dan hapus hasil lama."""
+    st.session_state["pilihan_contoh"] = nama
+    st.session_state.pop("hasil", None)
     isi_dari_contoh()
-
-
-def isi_contoh_kosong():
-    st.session_state["pilihan_contoh"] = "Contoh kosong (Test 2)"
-    isi_dari_contoh()
+    st.toast("Contoh dimasukkan ke formulir", icon="✅")
 
 
 # ---------------------------------------------------------------- fungsi bantu
@@ -427,7 +437,7 @@ def render_beranda():
     st.write("Hasilnya bukan kepastian, melainkan peluang berapa besar ruangan sedang terisi.")
     st.markdown("#### Cara kerja singkat")
     with st.expander("Cara memakai aplikasi"):
-        st.write("- Pilih **Contoh nyata** dari berkas Test 2 atau isi kelima nilai sensor secara manual.")
+        st.write("- Tekan salah satu **tombol contoh** atau isi kelima nilai sensor secara manual.")
         st.write("- Tekan **Prediksi status ruangan**. Aplikasi memeriksa nilai konsisten "
                  "(HumidityRatio).")
         st.write("- Lihat **peluang terisi**, bandingkan dengan label dataset, dan simulasikan ambang keputusan.")
@@ -542,7 +552,8 @@ def ilustrasi_ruangan(terisi):
            f'<rect y="190" width="400" height="30" fill="#78350f"/>'
            f'<rect x="28" y="40" width="70" height="60" rx="6" fill="#0ea5e9" opacity=".7"/>'
            f'<rect x="199" width="2" height="28" fill="#64748b"/>'
-           f'<path d="M178 44q22-32 44 0z" fill="{lampu}"/>{isi}'
+           f'<path d="M178 44q22-32 44 0z" fill="{lampu}"/><g>{isi}'
+           f'<animate attributeName="opacity" values="1;.78;1" dur="2s" repeatCount="indefinite"/></g>'
            f'<rect x="135" y="160" width="130" height="10" fill="#92400e"/>'
            f'<rect x="145" y="170" width="8" height="22" fill="#92400e"/>'
            f'<rect x="247" y="170" width="8" height="22" fill="#92400e"/></svg>')
@@ -553,24 +564,15 @@ def ilustrasi_ruangan(terisi):
 
 
 def render_prediksi():
-    st.markdown("##### Langkah 1 — Pilih contoh nyata (opsional)")
-    kol_pilih, kol_kosong = st.columns([3, 1])
-    with kol_pilih:
-        st.selectbox("Contoh pembacaan sensor nyata dari berkas Test 2", options=daftar_pilihan,
-                     key="pilihan_contoh", on_change=isi_dari_contoh)
-    with kol_kosong:
-        st.write("")
-        st.button("Kosongkan input", on_click=kosongkan_input, use_container_width=True)
-
-    kol_isi1, kol_isi2, _ = st.columns([2, 2, 6])
-    with kol_isi1:
-        if "Contoh terisi (Test 2)" in contoh_nyata:
-            st.button("✔ Isi contoh terisi", key="contoh_terisi", on_click=isi_contoh_terisi,
-                      use_container_width=True)
-    with kol_isi2:
-        if "Contoh kosong (Test 2)" in contoh_nyata:
-            st.button("✖ Isi contoh tidak terisi", key="contoh_kosong",
-                      on_click=isi_contoh_kosong, use_container_width=True)
+    st.markdown("##### Langkah 1 — Pilih contoh (opsional)")
+    tombol_contoh = [("🟢 Contoh terisi", "contoh_terisi", "Contoh terisi (Test 2)"),
+                     ("🔴 Contoh tidak terisi", "contoh_kosong", "Contoh kosong (Test 2)"),
+                     ("🟠 Kosong, CO2 tinggi", "contoh_co2", "Contoh kosong dengan CO2 tinggi (Test 2)")]
+    kolom = st.columns(4)
+    for kol, (label, kunci, nama) in zip(kolom, tombol_contoh):
+        if nama in contoh_nyata:
+            kol.button(label, key=kunci, on_click=isi_contoh, args=(nama,), use_container_width=True)
+    kolom[3].button("↺ Reset", key="reset", on_click=kosongkan_input, use_container_width=True)
 
     contoh_terpilih = contoh_nyata.get(st.session_state["pilihan_contoh"])
     if contoh_terpilih:
@@ -654,7 +656,7 @@ def render_prediksi():
         ikon, warna = ("🟢", "#166534") if kelas == 1 else ("🔴", "#991b1b")
         peluang = p1 if kelas == 1 else p0
         st.markdown(
-            f'<div style="background:{warna};border-radius:20px;'
+            f'<div class="kartu-hasil" style="background:{warna};border-radius:20px;'
             f'padding:28px 20px;text-align:center;color:#fff;margin-bottom:12px">'
             f'<div style="font-size:2.1rem;font-weight:800">{ikon} Ruangan {nama_kelas[kelas].upper()}</div>'
             f'<div style="font-size:3.2rem;font-weight:800;line-height:1.2">{fmt(peluang * 100, 2)}%</div>'
