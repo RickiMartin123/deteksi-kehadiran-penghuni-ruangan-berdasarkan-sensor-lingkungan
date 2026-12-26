@@ -13,7 +13,7 @@ Dosen pengampu: Rifky Akbar Vetian, S.Kom., M.T.I
 | Ricki Martin | 250210001 | Ketua: kodingan notebook, aplikasi, deployment, dan laporan |
 | Andi | 250210009 | Pengujian dan pengecekan aplikasi, laporan |
 | Ihsan Riyanda Julio | 250210056 | Kodingan notebook (Tahap 12–15), membantu aplikasi dan deployment |
-| Arya Satya Lie | 250210072 | Anggota |
+| Arya Satya Lie | 250210072 | - |
 | Onesimus Zebua | 250210099 | Pengujian dan pengecekan aplikasi, laporan |
 
 ## Deskripsi
@@ -39,6 +39,7 @@ train_model.py                  pembuat model_final.joblib
 model_final.joblib              model dan keterangannya
 requirements.txt                daftar pustaka
 .streamlit/config.toml          tema warna
+screenshot/                     tangkapan layar dan bukti uji
 Nagoya_Kelompok07_UAS.ipynb     notebook utama
 ```
 
@@ -74,7 +75,17 @@ Model final: Random Forest (`n_estimators=300`, `max_depth=5`, `min_samples_leaf
 
 ## Versi
 
-Python 3.13. Versi pustaka ada di `requirements.txt` (scikit-learn 1.8.0, Streamlit 1.68.0).
+Python 3.13. Versi pustaka (sama dengan `requirements.txt`):
+
+| Pustaka | Versi |
+|---|---|
+| streamlit | 1.68.0 |
+| scikit-learn | 1.8.0 |
+| pandas | 2.2.3 |
+| numpy | 2.3.5 |
+| scipy | 1.17.0 |
+| joblib | 1.5.3 |
+| altair | 6.4.0 |
 
 ## Cara menjalankan (Command Prompt, Windows)
 
@@ -111,6 +122,20 @@ Buka http://127.0.0.1:8501. File `model_final.joblib` sudah disertakan; untuk me
 |---|---|---|---|---|---|
 | 20,5 | 25 | 0 | 440 | 0,0037 | Tidak terisi (peluang terisi 0,04%) |
 | 23 | 27 | 450 | 900 | 0,0047 | Terisi (86,16%) |
+
+| Contoh 1: tidak terisi | Contoh 2: terisi |
+|---|---|
+| ![Contoh 1](screenshot/contoh1.png) | ![Contoh 2](screenshot/contoh2.png) |
+
+## Bukti pengujian aplikasi online
+
+| Input tidak sah (huruf pada CO2) | Akses lewat mode incognito |
+|---|---|
+| ![Input huruf](screenshot/huruf.png) | ![Incognito](screenshot/incognito.png) |
+
+**Server lokal sudah dihentikan, aplikasi online tetap terbuka**
+
+![Server lokal mati](screenshot/server_lokal_mati.png)
 
 ## Batas penggunaan
 
