@@ -89,8 +89,21 @@ Buka http://127.0.0.1:8501. File `model_final.joblib` sudah disertakan; untuk me
 
 ## Tangkapan layar
 
-![Beranda](screenshot/beranda.png)
-![Prediksi](screenshot/prediksi.png)
+| Beranda | Hasil terisi |
+|---|---|
+| ![Beranda](screenshot/beranda.png) | ![Hasil terisi](screenshot/terisi.png) |
+
+| Hasil tidak terisi | Prediksi Berkas |
+|---|---|
+| ![Hasil tidak terisi](screenshot/kosong.png) | ![Prediksi Berkas](screenshot/berkas.png) |
+
+**Evaluasi Model**
+
+![Evaluasi Model](screenshot/evaluasi.png)
+
+**Tampilan di HP**
+
+<img src="screenshot/hp.jpg" alt="Tampilan di HP" width="280">
 
 ## Contoh uji
 
