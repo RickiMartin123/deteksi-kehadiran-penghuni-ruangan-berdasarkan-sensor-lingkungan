@@ -118,8 +118,7 @@ for nama, d in [("Test 1", df_test1), ("Test 2", df_test2)]:
             })
 
 # 4. Optimasi parameter dengan GridSearchCV pada data latih (bukti optimasi untuk laporan).
-#    Grid kecil: max_depth x min_samples_leaf; n_estimators tetap 300 agar konfigurasi final
-#    tetap sama dengan notebook. Lipatan tanpa kelas terisi dilewati (sama seperti notebook).
+#    Rentang sama dengan Tahap 13 notebook (24 konfigurasi). Lipatan tanpa kelas terisi dilewati.
 fold_cv = [(i, tr, va) for i, (tr, va) in enumerate(TimeSeriesSplit(n_splits=5).split(df_train), start=1)
            if df_train[TARGET].iloc[va].sum() > 0]
 print("\nLipatan CV untuk GridSearchCV:", [i for i, _, _ in fold_cv])
@@ -127,8 +126,9 @@ print("\nLipatan CV untuk GridSearchCV:", [i for i, _, _ in fold_cv])
 pipeline_grid = Pipeline([("model", RandomForestClassifier(n_estimators=300, random_state=SEED, n_jobs=-1))])
 pencarian = GridSearchCV(
     estimator=pipeline_grid,
-    param_grid={"model__max_depth": [3, 5, 7, None],
-                "model__min_samples_leaf": [2, 5, 10]},
+    param_grid={"model__n_estimators": [100, 300],
+                "model__max_depth": [3, 5, 10, None],
+                "model__min_samples_leaf": [1, 5, 20]},
     cv=[(tr, va) for _, tr, va in fold_cv],
     scoring=make_scorer(f1_score, pos_label=1, zero_division=0),
     n_jobs=-1, refit=False,

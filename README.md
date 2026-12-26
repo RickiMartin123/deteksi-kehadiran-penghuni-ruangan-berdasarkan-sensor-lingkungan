@@ -10,11 +10,11 @@ Dosen pengampu: Rifky Akbar Vetian, S.Kom., M.T.I
 
 | Nama | NPM | Peran |
 |---|---|---|
-| Ricki Martin | 250210001 | Ketua |
-| Andi | 250210009 | Anggota |
-| Ihsan Riyanda Julio | 250210056 | Anggota |
+| Ricki Martin | 250210001 | Ketua: kodingan notebook, aplikasi, deployment, dan laporan |
+| Andi | 250210009 | Pengujian dan pengecekan aplikasi, laporan |
+| Ihsan Riyanda Julio | 250210056 | Kodingan notebook (Tahap 12–15), membantu aplikasi dan deployment |
 | Arya Satya Lie | 250210072 | Anggota |
-| Onesimus Zebua | 250210099 | Anggota |
+| Onesimus Zebua | 250210099 | Pengujian dan pengecekan aplikasi, laporan |
 
 ## Deskripsi
 
