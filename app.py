@@ -58,7 +58,7 @@ html, body, [class*="css"] {
 }
 .block-container {padding-top: 1.3rem; padding-bottom: 2rem; max-width: 1180px;}
 .hero {
-    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #0284c7 100%);
+    background: #0f172a;
     padding: 1.7rem 1.8rem; border-radius: 18px; color: #ffffff;
     box-shadow: 0 14px 34px rgba(2,132,199,.30); margin-bottom: 1.1rem;
 }
@@ -92,7 +92,7 @@ div[data-testid="stMetric"] {background: rgba(148,163,184,.10); border-radius: 1
 div[data-baseweb="input"] input, div[data-baseweb="input"] textarea {
     color: #e2e8f0 !important; background: rgba(15,23,42,.55) !important;}
 div[data-testid="stSlider"] div[role="slider"] {background: #0f766e;}
-.stButton > button[kind="primary"] {background: linear-gradient(135deg, #059669, #10b981) !important;
+.stButton > button[kind="primary"] {background: #059669 !important;
     border: none !important; color: #ffffff !important; font-weight: 700 !important;
     font-size: 1.05rem !important; padding: .65rem 1.2rem !important;
     border-radius: 14px !important; box-shadow: 0 4px 14px rgba(16,185,129,.28) !important;}
@@ -123,19 +123,17 @@ div[class*="st-key-contoh_terisi"] .stButton > button {
 div[class*="st-key-contoh_kosong"] .stButton > button {
     background: #b91c1c !important; border: 1px solid #ef4444 !important; color: #ffffff !important;}
 
-/* Tema Aurora dan kartu kaca */
-html, body {background-color: #1e1145;}
-.stApp {background: linear-gradient(130deg, #2a0f5e 0%, #1e3a8a 38%, #0f766e 72%, #831843 100%) fixed !important;}
-[data-testid="stHeader"] {background: transparent !important;}
-[data-testid="stSidebar"] {background: linear-gradient(180deg, #3b0f70 0%, #172554 55%, #134e4a 100%) !important;}
+/* Tema solid gelap */
+html, body, .stApp {background: #141b2d !important;}
+[data-testid="stHeader"] {background: #141b2d !important;}
+[data-testid="stSidebar"] {background: #0f1524 !important;}
 div[data-testid="stMetric"], div[data-testid="stForm"], div[data-testid="stExpander"] details {
-    background: rgba(255,255,255,.09) !important; border: 1px solid rgba(255,255,255,.22) !important;
-    border-radius: 16px !important; backdrop-filter: blur(10px);}
-.hero {background: linear-gradient(120deg, #db2777, #7c3aed 50%, #06b6d4) !important;}
-.footer {color: #e0e7ff;}
-div[class*="st-key-nav_"] .stButton > button {background: rgba(255,255,255,.08) !important;}
+    background: #1f2940 !important; border: 1px solid #34415e !important; border-radius: 16px !important;}
+.hero {background: #27325a !important;}
+.footer {color: #cbd5e1;}
+div[class*="st-key-nav_"] .stButton > button {background: #1f2940 !important;}
 div[class*="st-key-nav_"] .stButton > button[kind="primary"] {
-    background: linear-gradient(90deg, #db2777, #7c3aed) !important; border-color: #67e8f9 !important;}
+    background: #0f766e !important; border-color: #2dd4bf !important;}
 </style>
 """
 
@@ -653,10 +651,10 @@ def render_prediksi():
         nilai = hasil["nilai"]
         ambang = float(st.session_state.get("slider_threshold", 0.5))
 
-        ikon, warna = ("🟢", "#15803d, #22c55e") if kelas == 1 else ("🔴", "#b91c1c, #f97316")
+        ikon, warna = ("🟢", "#166534") if kelas == 1 else ("🔴", "#991b1b")
         peluang = p1 if kelas == 1 else p0
         st.markdown(
-            f'<div style="background:linear-gradient(135deg,{warna});border-radius:20px;'
+            f'<div style="background:{warna};border-radius:20px;'
             f'padding:28px 20px;text-align:center;color:#fff;margin-bottom:12px">'
             f'<div style="font-size:2.1rem;font-weight:800">{ikon} Ruangan {nama_kelas[kelas].upper()}</div>'
             f'<div style="font-size:3.2rem;font-weight:800;line-height:1.2">{fmt(peluang * 100, 2)}%</div>'
