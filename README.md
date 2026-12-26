@@ -3,8 +3,8 @@
 Final Project UAS Machine Learning, Kelompok 7 (Nagoya), Universitas Putera Batam.
 Dosen pengampu: Rifky Akbar Vetian, S.Kom., M.T.I
 
-- **URL aplikasi:** [isi setelah deploy]
-- **Repository:** [isi]
+- **URL aplikasi:** https://deteksi-kehadiran-penghuni-ruangan.streamlit.app/
+- **Repository:** https://github.com/RickiMartin123/deteksi-kehadiran-penghuni-ruangan-berdasarkan-sensor-lingkungan
 
 ## Anggota
 
@@ -19,6 +19,28 @@ Dosen pengampu: Rifky Akbar Vetian, S.Kom., M.T.I
 ## Deskripsi
 
 Aplikasi Streamlit yang memperkirakan apakah sebuah ruang kantor terisi atau kosong dari lima sensor: Temperature (°C), Humidity (%), Light (Lux), CO2 (ppm), dan HumidityRatio (kg/kg). Jenis tugas: klasifikasi biner (1 = terisi, 0 = tidak terisi).
+
+## Fitur aplikasi
+
+| Halaman | Isi |
+|---|---|
+| Beranda | Pengenalan aplikasi, cara pakai, dan contoh data |
+| Prediksi | Input lima sensor, contoh nyata, kartu hasil, ilustrasi ruangan, simulasi ambang, grafik perbandingan dengan median |
+| Prediksi Berkas | Unggah CSV/TXT, skor bila ada kolom Occupancy, unduh hasil |
+| Riwayat | Catatan dan filter prediksi selama sesi |
+| Evaluasi Model | Metrik, confusion matrix, kepentingan fitur, kurva ROC dan Precision-Recall |
+| Tentang | Informasi model, dataset, metode, dan batasan |
+
+## Struktur repository
+
+```
+app.py                          aplikasi Streamlit
+train_model.py                  pembuat model_final.joblib
+model_final.joblib              model dan keterangannya
+requirements.txt                daftar pustaka
+.streamlit/config.toml          tema warna
+Nagoya_Kelompok07_UAS.ipynb     notebook utama
+```
 
 ## Dataset
 
@@ -67,7 +89,15 @@ Buka http://127.0.0.1:8501. File `model_final.joblib` sudah disertakan; untuk me
 
 ## Tangkapan layar
 
-[tambahkan gambar halaman Beranda dan Prediksi]
+![Beranda](screenshot/beranda.png)
+![Prediksi](screenshot/prediksi.png)
+
+## Contoh uji
+
+| Temperature | Humidity | Light | CO2 | HumidityRatio | Hasil |
+|---|---|---|---|---|---|
+| 20,5 | 25 | 0 | 440 | 0,0037 | Tidak terisi (peluang terisi 0,04%) |
+| 23 | 27 | 450 | 900 | 0,0047 | Terisi (86,16%) |
 
 ## Batas penggunaan
 

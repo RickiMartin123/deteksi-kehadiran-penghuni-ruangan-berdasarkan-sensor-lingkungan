@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import joblib
+import base64
+import altair as alt
 import pandas as pd
 import sklearn
 import streamlit as st
@@ -17,7 +19,7 @@ NAMA_KELOMPOK = "Kelompok 7 (Nagoya)"
 NAMA_MK = "Machine Learning"
 KAMPUS = "Universitas Putera Batam"
 DOSEN_PENGAMPU = "Rifky Akbar Vetian, S.Kom., M.T.I"
-URL_REPOSITORY = ""          # isi tautan GitHub bila sudah ada
+URL_REPOSITORY = "https://github.com/RickiMartin123/deteksi-kehadiran-penghuni-ruangan-berdasarkan-sensor-lingkungan"
 ANGGOTA = [
     ("Ricki Martin", "250210001", "Ketua"),
     ("Andi", "250210009", "Anggota"),
@@ -42,6 +44,7 @@ BATAS = {"Temperature": (-10.0, 50.0), "Humidity": (0.0, 100.0), "Light": (0.0, 
          "CO2": (0.0, 10000.0), "HumidityRatio": (0.0, 0.05)}
 HARUS_POSITIF = ("Humidity", "CO2", "HumidityRatio")
 PILIHAN_MANUAL = "(Isi manual)"
+IKON = {"Temperature": "🌡️", "Humidity": "💧", "Light": "💡", "CO2": "🫁", "HumidityRatio": "⚗️"}
 
 CSS = """
 <style>
@@ -119,6 +122,20 @@ div[class*="st-key-contoh_terisi"] .stButton > button {
     background: #15803d !important; border: 1px solid #22c55e !important; color: #ffffff !important;}
 div[class*="st-key-contoh_kosong"] .stButton > button {
     background: #b91c1c !important; border: 1px solid #ef4444 !important; color: #ffffff !important;}
+
+/* Tema Aurora dan kartu kaca */
+html, body {background-color: #1e1145;}
+.stApp {background: linear-gradient(130deg, #2a0f5e 0%, #1e3a8a 38%, #0f766e 72%, #831843 100%) fixed !important;}
+[data-testid="stHeader"] {background: transparent !important;}
+[data-testid="stSidebar"] {background: linear-gradient(180deg, #3b0f70 0%, #172554 55%, #134e4a 100%) !important;}
+div[data-testid="stMetric"], div[data-testid="stForm"], div[data-testid="stExpander"] details {
+    background: rgba(255,255,255,.09) !important; border: 1px solid rgba(255,255,255,.22) !important;
+    border-radius: 16px !important; backdrop-filter: blur(10px);}
+.hero {background: linear-gradient(120deg, #db2777, #7c3aed 50%, #06b6d4) !important;}
+.footer {color: #e0e7ff;}
+div[class*="st-key-nav_"] .stButton > button {background: rgba(255,255,255,.08) !important;}
+div[class*="st-key-nav_"] .stButton > button[kind="primary"] {
+    background: linear-gradient(90deg, #db2777, #7c3aed) !important; border-color: #67e8f9 !important;}
 </style>
 """
 
@@ -339,7 +356,7 @@ def buat_interpretasi(nilai, kelas):
 
 # ---------------------------------------------------------------- sidebar (navigasi utama)
 st.sidebar.markdown("### Halaman")
-DAFTAR_HALAMAN = [("Beranda", "🏠"), ("Prediksi", "🔮"), ("Riwayat", "🕘"),
+DAFTAR_HALAMAN = [("Beranda", "🏠"), ("Prediksi", "🔮"), ("Prediksi Berkas", "📂"), ("Riwayat", "🕘"),
                   ("Evaluasi Model", "📊"), ("Tentang", "ℹ️")]
 for i, (nama_halaman, emoji) in enumerate(DAFTAR_HALAMAN):
     st.sidebar.button(
@@ -411,11 +428,12 @@ def render_beranda():
              "**Tentang**.")
     st.write("Hasilnya bukan kepastian, melainkan peluang berapa besar ruangan sedang terisi.")
     st.markdown("#### Cara kerja singkat")
-    st.write("- Pilih **Contoh nyata** dari berkas Test 2 atau isi kelima nilai sensor secara manual.")
-    st.write("- Tekan **Prediksi status ruangan**. Aplikasi memeriksa nilai konsisten "
-             "(HumidityRatio).")
-    st.write("- Lihat **peluang terisi**, bandingkan dengan label dataset, dan simulasikan ambang keputusan.")
-    st.write("- Catatan riwayat dan metrik lengkap di tab **Riwayat** dan **Evaluasi Model**.")
+    with st.expander("Cara memakai aplikasi"):
+        st.write("- Pilih **Contoh nyata** dari berkas Test 2 atau isi kelima nilai sensor secara manual.")
+        st.write("- Tekan **Prediksi status ruangan**. Aplikasi memeriksa nilai konsisten "
+                 "(HumidityRatio).")
+        st.write("- Lihat **peluang terisi**, bandingkan dengan label dataset, dan simulasikan ambang keputusan.")
+        st.write("- Catatan riwayat dan metrik lengkap di tab **Riwayat** dan **Evaluasi Model**.")
 
     st.markdown("#### Contoh baris dataset")
     st.caption("Contoh baris dari ketiga berkas: `datatraining.txt` (data latih), "
@@ -435,6 +453,105 @@ def render_beranda():
     with kol_c:
         st.button("ℹ️ Buka Tab Tentang", key="cta_tentang", use_container_width=True,
                   on_click=pilih_halaman, args=("Tentang",))
+
+
+def grafik_posisi_input(nilai):
+    """Nilai input dibandingkan median tiap kelas pada data latih."""
+    median = paket.get("median_kelas") or {}
+    if 0 not in median or 1 not in median:
+        return
+    st.markdown("###### Posisi input terhadap median data latih")
+    urutan = ["Input", "Median terisi", "Median kosong"]
+    for kolom, f in zip(st.columns(len(FITUR)), FITUR):
+        data = pd.DataFrame({"Jenis": urutan, "Nilai": [nilai[f], median[1][f], median[0][f]]})
+        grafik = alt.Chart(data).mark_bar(cornerRadiusEnd=4).encode(
+            x=alt.X("Jenis:N", sort=urutan, title=None, axis=None),
+            y=alt.Y("Nilai:Q", title=None),
+            color=alt.Color("Jenis:N", legend=None, scale=alt.Scale(
+                domain=urutan, range=["#3b82f6", "#22c55e", "#ef4444"])),
+            tooltip=["Jenis", alt.Tooltip("Nilai:Q", format=".6~f")],
+        ).properties(height=200, title=f"{f} ({INFO[f]['unit']})")
+        kolom.altair_chart(grafik, use_container_width=True)
+    st.caption("Biru: input · Hijau: median ruangan terisi · Merah: median ruangan kosong.")
+
+
+def render_massal():
+    st.markdown("##### Prediksi banyak baris dari berkas")
+    st.write("Unggah berkas CSV atau TXT dengan kolom: " + ", ".join(FITUR) +
+             ". Kolom Occupancy (0/1) boleh disertakan untuk menghitung skor.")
+    berkas = st.file_uploader("Pilih berkas", type=["csv", "txt"])
+    if berkas is None:
+        return
+    try:
+        df = pd.read_csv(berkas, sep=None, engine="python")
+    except Exception:
+        st.error("Berkas tidak dapat dibaca. Pastikan formatnya CSV atau TXT berpemisah koma.")
+        return
+    kurang = [f for f in FITUR if f not in df.columns]
+    if kurang:
+        st.error("Kolom belum ada: " + ", ".join(kurang))
+        return
+    angka = df[FITUR].apply(pd.to_numeric, errors="coerce")
+    sah = angka.notna().all(axis=1)
+    for f in FITUR:
+        sah &= angka[f].between(*BATAS[f])
+        if f in HARUS_POSITIF:
+            sah &= angka[f] > 0
+    if not sah.any():
+        st.error("Tidak ada baris yang sah. Periksa angka dan satuannya.")
+        return
+    if (~sah).any():
+        st.warning(f"{fmt(int((~sah).sum()), 0)} baris dilewati karena kosong atau tidak sah.")
+    hasil = df[sah].copy()
+    hasil["Prediksi"] = model.predict(angka[sah])
+    hasil["Peluang terisi (%)"] = (model.predict_proba(angka[sah])[:, 1] * 100).round(2)
+
+    a, b, c = st.columns(3)
+    a.metric("Baris diproses", fmt(len(hasil), 0))
+    b.metric("Diprediksi terisi", fmt(int((hasil["Prediksi"] == 1).sum()), 0))
+    c.metric("Diprediksi kosong", fmt(int((hasil["Prediksi"] == 0).sum()), 0))
+
+    if "Occupancy" in hasil.columns:
+        label = pd.to_numeric(hasil["Occupancy"], errors="coerce")
+        ada = label.isin([0, 1])
+        if ada.any():
+            y, p = label[ada] == 1, hasil.loc[ada, "Prediksi"] == 1
+            tp = int((y & p).sum())
+            presisi = tp / max(int(p.sum()), 1)
+            recall = tp / max(int(y.sum()), 1)
+            f1 = 2 * tp / max(int(p.sum()) + int(y.sum()), 1)
+            for kolom, (nama, skor) in zip(st.columns(4), [
+                    ("Accuracy", float((y == p).mean())), ("Precision", presisi),
+                    ("Recall", recall), ("F1", f1)]):
+                kolom.metric(nama, fmt(skor, 4))
+
+    st.dataframe(hasil.head(1000), hide_index=True)
+    st.caption("Tabel menampilkan paling banyak 1.000 baris; unduhan berisi semua baris.")
+    st.download_button("⬇️ Unduh hasil (CSV)", hasil.to_csv(index=False).encode("utf-8"),
+                       "hasil_prediksi.csv", "text/csv")
+
+
+def ilustrasi_ruangan(terisi):
+    """Gambar ruangan: lampu menyala dan ada orang bila terisi."""
+    dinding = "#fde68a" if terisi else "#1e293b"
+    lampu = "#facc15" if terisi else "#475569"
+    isi = ('<polygon points="200,42 120,190 280,190" fill="#fef9c3" opacity=".75"/>'
+           '<circle cx="200" cy="112" r="17" fill="#7c3aed"/>'
+           '<path d="M170 172q0-38 30-38t30 38z" fill="#7c3aed"/>') if terisi else (
+           '<text x="300" y="80" font-size="30" fill="#94a3b8">z z</text>')
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 220">'
+           f'<rect width="400" height="220" rx="18" fill="{dinding}"/>'
+           f'<rect y="190" width="400" height="30" fill="#78350f"/>'
+           f'<rect x="28" y="40" width="70" height="60" rx="6" fill="#0ea5e9" opacity=".7"/>'
+           f'<rect x="199" width="2" height="28" fill="#64748b"/>'
+           f'<path d="M178 44q22-32 44 0z" fill="{lampu}"/>{isi}'
+           f'<rect x="135" y="160" width="130" height="10" fill="#92400e"/>'
+           f'<rect x="145" y="170" width="8" height="22" fill="#92400e"/>'
+           f'<rect x="247" y="170" width="8" height="22" fill="#92400e"/></svg>')
+    data = base64.b64encode(svg.encode()).decode()
+    keterangan = "Ruangan terisi" if terisi else "Ruangan kosong"
+    return (f'<img src="data:image/svg+xml;base64,{data}" alt="{keterangan}" '
+            f'style="display:block;width:100%;max-width:460px;margin:0 auto 8px">')
 
 
 def render_prediksi():
@@ -466,10 +583,11 @@ def render_prediksi():
     st.markdown("##### Langkah 2 — Formulir lima sensor")
     with st.form("form_sensor"):
         def _input(f):
+          with st.container(border=True):
             bawah, atas = rentang[f]
             batas_bawah, batas_atas = BATAS[f]
             st.text_input(
-                f"{f} ({INFO[f]['unit']})", key=f"input_{f}",
+                f"{IKON[f]} {f} ({INFO[f]['unit']})", key=f"input_{f}",
                 placeholder=f"contoh: {INFO[f]['contoh']}",
                 help=f"{INFO[f]['arti']}. Rentang data latih: {bawah:.4g} sampai {atas:.4g} "
                      f"{INFO[f]['unit']}. Batas isian: {batas_bawah:g} sampai {batas_atas:g}.")
@@ -535,32 +653,28 @@ def render_prediksi():
         nilai = hasil["nilai"]
         ambang = float(st.session_state.get("slider_threshold", 0.5))
 
-        kol_hasil, kol_angka = st.columns([1.6, 1])
-        with kol_hasil:
-            if kelas == 1:
-                st.success(f"### Ruangan {nama_kelas[kelas].upper()}")
-            else:
-                st.info(f"### Ruangan {nama_kelas[kelas].upper()}")
-            st.caption(f"Ambang model final 0,5: peluang terisi 50% atau lebih dibaca TERISI. "
-                       f"Waktu prediksi (UTC): {hasil['waktu']}.")
-        with kol_angka:
-            st.metric("Peluang terisi (1)", f"{fmt(p1 * 100, 2)} %")
-            st.metric("Peluang tidak terisi (0)", f"{fmt(p0 * 100, 2)} %")
+        ikon, warna = ("🟢", "#15803d, #22c55e") if kelas == 1 else ("🔴", "#b91c1c, #f97316")
+        peluang = p1 if kelas == 1 else p0
+        st.markdown(
+            f'<div style="background:linear-gradient(135deg,{warna});border-radius:20px;'
+            f'padding:28px 20px;text-align:center;color:#fff;margin-bottom:12px">'
+            f'<div style="font-size:2.1rem;font-weight:800">{ikon} Ruangan {nama_kelas[kelas].upper()}</div>'
+            f'<div style="font-size:3.2rem;font-weight:800;line-height:1.2">{fmt(peluang * 100, 2)}%</div>'
+            f'<div>peluang {nama_kelas[kelas].lower()}</div></div>', unsafe_allow_html=True)
+        st.markdown(ilustrasi_ruangan(kelas == 1), unsafe_allow_html=True)
+        st.caption(f"Ambang model 0,5 · Waktu prediksi (UTC): {hasil['waktu']}")
 
-        st.progress(p1, text=f"Terisi (1): {fmt(p1 * 100, 2)}%")
-        st.progress(p0, text=f"Tidak terisi (0): {fmt(p0 * 100, 2)}%")
-
-        st.markdown("###### Simulasi ambang keputusan")
-        st.slider("Simulasi ambang keputusan (hanya simulasi; model tetap 0,5)", 0.05, 0.95,
-                  float(ambang), 0.05, key="slider_threshold")
-        label_simulasi = nama_kelas[1 if p1 >= ambang else 0]
-        kol_sim, _ = st.columns([1, 4])
-        with kol_sim:
-            if p1 >= ambang:
-                st.success(f"Perkiraan dengan ambang ini: ruangan {label_simulasi.upper()}")
-            else:
-                st.info(f"Perkiraan dengan ambang ini: ruangan {label_simulasi.upper()}")
-        st.caption(f"Peluang terisi {fmt(p1 * 100, 2)}%; ambang = {fmt(ambang * 100, 0)}%.")
+        with st.expander("Simulasi ambang keputusan"):
+            st.slider("Simulasi ambang keputusan (hanya simulasi; model tetap 0,5)", 0.05, 0.95,
+                      float(ambang), 0.05, key="slider_threshold")
+            label_simulasi = nama_kelas[1 if p1 >= ambang else 0]
+            kol_sim, _ = st.columns([1, 4])
+            with kol_sim:
+                if p1 >= ambang:
+                    st.success(f"Perkiraan dengan ambang ini: ruangan {label_simulasi.upper()}")
+                else:
+                    st.info(f"Perkiraan dengan ambang ini: ruangan {label_simulasi.upper()}")
+            st.caption(f"Peluang terisi {fmt(p1 * 100, 2)}%; ambang = {fmt(ambang * 100, 0)}%.")
 
         st.markdown("###### Perbandingan dengan label dataset")
         if hasil["cocok_nama"]:
@@ -608,6 +722,8 @@ def render_prediksi():
             with st.expander("Interpretasi singkat (perbandingan dengan median tiap kelas)"):
                 for poin in interpretasi:
                     st.write("- " + poin)
+
+        grafik_posisi_input(nilai)
 
         st.caption(teks_id_model)
 
@@ -718,10 +834,18 @@ def render_evaluasi():
                 st.write(f"**{nama}** — {fmt(cm[0][1], 0)} false positive dan "
                          f"{fmt(cm[1][0], 0)} false negative dari "
                          f"{fmt(ambil_pertama(e, 'baris', bawaan=0), 0)} baris.")
-                st.dataframe(pd.DataFrame(
-                    cm,
-                    index=["Aktual: tidak terisi (0)", "Aktual: terisi (1)"],
-                    columns=["Prediksi: tidak terisi (0)", "Prediksi: terisi (1)"]))
+                nama_sumbu = ["Tidak terisi", "Terisi"]
+                data = pd.DataFrame([{"Aktual": nama_sumbu[i], "Prediksi": nama_sumbu[j],
+                                      "Jumlah": cm[i][j], "Persen": cm[i][j] / max(sum(cm[i]), 1)}
+                                     for i in range(2) for j in range(2)])
+                dasar = alt.Chart(data).encode(
+                    x=alt.X("Prediksi:N", sort=nama_sumbu, axis=alt.Axis(labelAngle=0)),
+                    y=alt.Y("Aktual:N", sort=nama_sumbu))
+                kotak = dasar.mark_rect().encode(color=alt.Color(
+                    "Persen:Q", legend=None, scale=alt.Scale(range=["#111c33", "#2563eb"], domain=[0, 1])))
+                angka_sel = dasar.mark_text(fontSize=20, fontWeight="bold", color="white").encode(
+                    text=alt.Text("Jumlah:Q", format="d"))
+                st.altair_chart((kotak + angka_sel).properties(height=240), use_container_width=True)
 
         kepentingan = paket.get("kepentingan_fitur") or {}
         if kepentingan:
@@ -730,9 +854,13 @@ def render_evaluasi():
                 sorted(kepentingan.items(), key=lambda x: x[1], reverse=True),
                 columns=["Fitur", "Kepentingan"])
             df_kep["Kepentingan"] = (df_kep["Kepentingan"] * 100).round(2)
-            st.dataframe(df_kep, hide_index=True, column_config={
-                "Kepentingan": st.column_config.ProgressColumn(
-                    "Kepentingan (%)", min_value=0, max_value=100, format="%.2f")})
+            dasar = alt.Chart(df_kep).encode(
+                y=alt.Y("Fitur:N", sort="-x", title=None),
+                x=alt.X("Kepentingan:Q", title="Kepentingan (%)"))
+            st.altair_chart((dasar.mark_bar(color="#3b82f6", cornerRadiusEnd=5)
+                             + dasar.mark_text(align="left", dx=5, color="#e2e8f0").encode(
+                                 text=alt.Text("Kepentingan:Q", format=".2f"))
+                             ).properties(height=240), use_container_width=True)
             st.caption("Ukuran seberapa banyak tiap fitur dipakai model untuk memisahkan kedua "
                        "kelas. Ini bukan hubungan sebab-akibat, dan fitur yang saling berkorelasi "
                        "dapat berbagi kepentingan.")
@@ -924,6 +1052,8 @@ if st.session_state["halaman"] == "Beranda":
     render_beranda()
 elif st.session_state["halaman"] == "Prediksi":
     render_prediksi()
+elif st.session_state["halaman"] == "Prediksi Berkas":
+    render_massal()
 elif st.session_state["halaman"] == "Riwayat":
     render_riwayat()
 elif st.session_state["halaman"] == "Evaluasi Model":
