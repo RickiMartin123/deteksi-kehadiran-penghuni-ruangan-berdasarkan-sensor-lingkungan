@@ -135,7 +135,7 @@ Buka http://127.0.0.1:8501. File `model_final.joblib` sudah disertakan; untuk me
 
 **Server lokal sudah dihentikan, aplikasi online tetap terbuka**
 
-![Server lokal mati](screenshot/server_lokal_mati.png)
+![Server lokal mati](screenshot/online.png)
 
 ## Batas penggunaan
 
