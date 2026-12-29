@@ -106,13 +106,13 @@ for nama, d in [("Test 1", df_test1), ("Test 2", df_test2)]:
         for _, b in kumpulan.iterrows():
             contoh_kesalahan.append({
                 "Berkas": nama,
-                "Waktu": f"{b['date']:%Y-%m-%d %H:%M}",
+                "Waktu": f"{b['date']:%Y-%m-%d %H:%M:%S}",
                 "Aktual": "Terisi (1)" if b[TARGET] == 1 else "Tidak terisi (0)",
                 "Prediksi": "Terisi (1)" if b["Prediksi"] == 1 else "Tidak terisi (0)",
                 "Peluang terisi (%)": round(float(b["Peluang"]) * 100, 2),
-                "Light (Lux)": round(float(b["Light"]), 1),
-                "CO2 (ppm)": round(float(b["CO2"]), 1),
-                "Temperature (C)": round(float(b["Temperature"]), 2),
+                "Light (Lux)": round(float(b["Light"]), 2),
+                "CO2 (ppm)": round(float(b["CO2"]), 2),
+                "Temperature (°C)": round(float(b["Temperature"]), 2),
                 "Jenis kesalahan": jenis,
                 "Dampak": DAMPAK[jenis],
             })
@@ -139,7 +139,9 @@ optimasi = {
     "grid": {k.replace("model__", ""): v for k, v in pencarian.param_grid.items()},
     "parameter_terpilih": parameter_terpilih,
     "F1_CV_terbaik": float(pencarian.best_score_),
-    "F1_CV_SD": float(pencarian.cv_results_["std_test_score"][pencarian.best_index_]),
+    # SD sampel antarlipatan (ddof=1), sama seperti tabel perbandingan dan notebook
+    "F1_CV_SD": float(np.std([pencarian.cv_results_[f"split{i}_test_score"][pencarian.best_index_]
+                              for i in range(len(fold_cv))], ddof=1)),
     "jumlah_kandidat": int(len(pencarian.cv_results_["params"])),
     "jumlah_lipatan": int(len(fold_cv)),
     "konfigurasi_final": {"n_estimators": 300, "max_depth": 5, "min_samples_leaf": 5},
