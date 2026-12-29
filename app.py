@@ -3,6 +3,7 @@
 # Final Project UAS Machine Learning - Kelompok 7 (Nagoya), Universitas Putera Batam.
 from __future__ import annotations
 
+import csv
 import math
 import re
 from datetime import datetime, timezone
@@ -25,7 +26,7 @@ ANGGOTA = [
     ("Ricki Martin", "250210001", "Ketua"),
     ("Andi", "250210009", "Anggota"),
     ("Ihsan Riyanda Julio", "250210056", "Anggota"),
-    ("Arya Satya Lie", "250210072", "Anggota"),
+    ("Arya Satya Lie", "250210072", "Tidak berkontribusi"),
     ("Onesimus Zebua", "250210099", "Anggota"),
 ]
 
@@ -138,6 +139,10 @@ div[class*="st-key-nav_"] .stButton > button[kind="primary"] {
 
 /* Tombol contoh ketiga dan Reset */
 div[class*="st-key-contoh_co2"] .stButton > button {background: #b45309 !important; color: #fff !important;}
+/* Tombol hapus riwayat: merah */
+div[class*="st-key-hapus_permanen"] .stButton > button:enabled {
+    background: #b91c1c !important; border: 1px solid #ef4444 !important; color: #ffffff !important;}
+
 /* Tabel: teks panjang turun baris, tidak terpotong */
 .tabel-wrap {overflow-x: auto; margin-bottom: .8rem;}
 .tabel-wrap table {width: 100%; border-collapse: collapse; font-size: .84rem;}
@@ -145,6 +150,7 @@ div[class*="st-key-contoh_co2"] .stButton > button {background: #b45309 !importa
     text-align: left !important; vertical-align: top;}
 .tabel-wrap th {background: #1f2940; font-weight: 600;}
 .tabel-lebar td:last-child {min-width: 15rem;}
+.tabel-wrap.tabel-lebar th:last-child {text-align: center !important;}
 
 /* Animasi */
 .stButton > button {transition: transform .15s ease, box-shadow .15s ease, filter .15s ease !important;}
@@ -171,15 +177,28 @@ def format_input(fitur, nilai):
 
 
 def baca_angka(fitur, teks):
-    """Baca isian gaya Indonesia (1.047,50). Titik desimal (21.5) tetap diterima."""
+    """Baca isian gaya Indonesia: koma = desimal, titik = ribuan (1.047,50).
+
+    Tanpa koma: pada Light dan CO2, titik yang diikuti tepat tiga angka dianggap ribuan
+    (1.047 = 1047). Titik lain dianggap desimal (21.5 = 21,5).
+    """
     t = str(teks).replace(" ", "")
     if "," in t:
-        if not re.fullmatch(r"-?(\d{1,3}(\.\d{3})+|\d*)(,\d*)?", t):
+        # wajib ada angka, sehingga isian seperti "-," atau "," langsung ditolak
+        if not re.fullmatch(r"-?((\d{1,3}(\.\d{3})+|\d+)(,\d*)?|,\d+)", t):
             raise ValueError(t)
         t = t.replace(".", "").replace(",", ".")
     elif fitur in ("Light", "CO2") and re.fullmatch(r"-?[1-9]\d{0,2}(\.\d{3})+", t):
         t = t.replace(".", "")  # titik sebagai pemisah ribuan
     return float(t)
+
+
+def kenali_pemisah(header):
+    """Pilih pemisah yang menghasilkan nama kolom fitur paling banyak pada baris judul."""
+    def cocok(pemisah):
+        kolom = next(csv.reader([header], delimiter=pemisah), [])
+        return (sum(k.strip() in FITUR for k in kolom), len(kolom))
+    return max((",", ";", "\t"), key=cocok)
 
 
 def label_id(nilai, desimal=2):
@@ -328,6 +347,7 @@ def kosongkan_input():
 def hapus_riwayat():
     """Callback: menghapus seluruh riwayat sesi."""
     st.session_state["history"] = []
+    st.session_state["yakin_hapus"] = False
 
 
 def isi_contoh(nama):
@@ -484,8 +504,8 @@ def render_beranda():
     st.markdown("#### Cara kerja singkat")
     with st.expander("Cara memakai aplikasi"):
         st.write("- Tekan salah satu **tombol contoh** atau isi kelima nilai sensor secara manual.")
-        st.write("- Tekan **Prediksi status ruangan**. Aplikasi memeriksa nilai konsisten "
-                 "(HumidityRatio).")
+        st.write("- Tekan **Prediksi status ruangan**. Aplikasi juga memeriksa konsistensi "
+                 "HumidityRatio.")
         st.write("- Lihat **peluang terisi**, bandingkan dengan label dataset, dan simulasikan ambang keputusan.")
         st.write("- Catatan riwayat dan metrik lengkap di tab **Riwayat** dan **Evaluasi Model**.")
 
@@ -517,33 +537,55 @@ def grafik_posisi_input(nilai):
     st.markdown("###### Posisi input terhadap median data latih")
     urutan = ["Input", "Median terisi", "Median kosong"]
     for kolom, f in zip(st.columns(len(FITUR)), FITUR):
+        d = INFO[f]["desimal"]
         data = pd.DataFrame({"Jenis": urutan, "Nilai": [nilai[f], median[1][f], median[0][f]]})
-        data["Teks"] = [fmt(v, INFO[f]["desimal"]) for v in data["Nilai"]]
-        desimal_sumbu = {"Light": 0, "CO2": 0, "HumidityRatio": 4}.get(f, 2)
-        grafik = alt.Chart(data).mark_bar(cornerRadiusEnd=4).encode(
+        data["Teks"] = [fmt(v, d) for v in data["Nilai"]]
+        # Sumbu diperbesar di sekitar ketiga nilai agar selisih tipis terlihat
+        bawah, atas = float(data["Nilai"].min()), float(data["Nilai"].max())
+        ruang = (atas - bawah) * 0.35 or abs(atas) * 0.05 or 1.0
+        dasar = alt.Chart(data).encode(
             x=alt.X("Jenis:N", sort=urutan, title=None, axis=None),
             y=alt.Y("Nilai:Q", title=None,
-                    axis=alt.Axis(labelExpr=label_id("datum.value", desimal_sumbu))),
+                    scale=alt.Scale(domain=[bawah - ruang, atas + ruang], zero=False, nice=False),
+                    axis=alt.Axis(labelExpr=label_id("datum.value", 4 if f == "HumidityRatio" else 2))),
+        )
+        # Titik, bukan batang: panjang batang akan menyesatkan bila sumbu tidak dari nol
+        titik = dasar.mark_circle(size=170, opacity=1).encode(
             color=alt.Color("Jenis:N", legend=None, scale=alt.Scale(
                 domain=urutan, range=["#3b82f6", "#22c55e", "#ef4444"])),
-            tooltip=[alt.Tooltip("Jenis:N"), alt.Tooltip("Teks:N", title="Nilai")],
-        ).properties(height=200, title=alt.TitleParams([f, f"({INFO[f]['unit']})"]))
+            tooltip=[alt.Tooltip("Jenis:N"), alt.Tooltip("Teks:N", title="Nilai")])
+        # Label median terisi ditaruh di bawah titik agar tidak menimpa label input
+        label = dict(color="#e2e8f0", fontSize=11)
+        angka_titik = (
+            dasar.transform_filter(alt.datum.Jenis != "Median terisi")
+            .mark_text(dy=-14, **label).encode(text="Teks:N")
+            + dasar.transform_filter(alt.datum.Jenis == "Median terisi")
+            .mark_text(dy=16, **label).encode(text="Teks:N"))
+        grafik = (titik + angka_titik).properties(
+            height=220, title=alt.TitleParams([f, f"({INFO[f]['unit']})"]))
         kolom.altair_chart(grafik, width="stretch")
-    st.caption("Biru: input · Hijau: median ruangan terisi · Merah: median ruangan kosong.")
+    st.caption("Biru: input · Hijau: median ruangan terisi · Merah: median ruangan kosong. "
+               "Sumbu tidak dimulai dari nol.")
 
 
 def render_massal():
     st.markdown("##### Prediksi banyak baris dari berkas")
     st.write("Unggah berkas CSV atau TXT dengan kolom: " + ", ".join(FITUR) +
              ". Kolom Occupancy (0/1) boleh disertakan untuk menghitung skor.")
+    st.caption("Berkas berpemisah titik koma dibaca dengan format Indonesia (1.047 = seribu "
+               "empat puluh tujuh, 21,5 = desimal). Berkas berpemisah koma atau tab memakai "
+               "titik sebagai desimal (format asli UCI).")
     berkas = st.file_uploader("Pilih berkas", type=["csv", "txt"])
     if berkas is None:
         return
     try:
-        baris_pertama = berkas.readline().decode("utf-8-sig", errors="ignore")
+        baris_pertama = berkas.readline().decode("utf-8-sig", errors="ignore").strip()
         berkas.seek(0)
-        # Berkas berpemisah titik koma (hasil unduhan) memakai koma sebagai desimal
-        df = pd.read_csv(berkas, sep=";" if ";" in baris_pertama else None, engine="python")
+        pemisah = kenali_pemisah(baris_pertama)
+        # dtype=str: angka tidak diubah pandas, sehingga "1.047" tidak terbaca 1,047
+        df = pd.read_csv(berkas, sep=pemisah, dtype=str, engine="python",
+                         encoding="utf-8-sig")
+        df.columns = df.columns.str.strip()
     except Exception:
         st.error("Berkas tidak dapat dibaca. Pastikan formatnya CSV atau TXT.")
         return
@@ -551,17 +593,17 @@ def render_massal():
     if kurang:
         st.error("Kolom belum ada: " + ", ".join(kurang))
         return
-    def ke_angka(kolom):
-        if pd.api.types.is_numeric_dtype(kolom):
-            return kolom
 
+    def ke_angka(kolom):
         def satu(v):
+            t = str(v).strip()
             try:
-                t = str(v).strip()
-                return baca_angka(kolom.name, t) if "," in t else float(t)
+                if pemisah == ";" or ("," in t and pemisah == "\t"):
+                    return baca_angka(kolom.name, t)
+                return float(t)
             except ValueError:
                 return float("nan")
-        return kolom.map(satu)
+        return kolom.map(satu).astype(float)
 
     angka = df[FITUR].apply(ke_angka)
     sah = angka.notna().all(axis=1)
@@ -661,7 +703,9 @@ def render_prediksi():
                 help=f"{INFO[f]['arti']}. Rentang data latih: {fmt(bawah, INFO[f]['desimal'])} sampai "
                      f"{fmt(atas, INFO[f]['desimal'])} {INFO[f]['unit']}. Batas isian: "
                      f"{fmt(batas_bawah, INFO[f]['desimal'])} sampai "
-                     f"{fmt(batas_atas, INFO[f]['desimal'])}.")
+                     f"{fmt(batas_atas, INFO[f]['desimal'])}."
+                     + (" Titik diikuti tiga angka dibaca ribuan (1.047 = 1047); "
+                        "desimal memakai koma." if f in ("Light", "CO2") else ""))
 
         kol_kiri, kol_kanan = st.columns(2)
         with kol_kiri:
@@ -869,14 +913,16 @@ def render_riwayat():
         st.altair_chart(garis, width="stretch")
         st.caption("Peluang terisi per prediksi, urut dari yang pertama sampai terbaru.")
 
-        kol_unduh, kol_hapus = st.columns(2)
-        with kol_unduh:
-            st.download_button("⬇ Unduh riwayat (CSV)",
-                               data=tersaring.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
-                               file_name="riwayat_prediksi.csv", mime="text/csv", width="stretch")
-        with kol_hapus:
-            st.button("🗑 Hapus riwayat", on_click=hapus_riwayat, width="stretch",
-                      help="Menghapus seluruh catatan riwayat pada sesi ini secara permanen.")
+        st.download_button("⬇ Unduh riwayat (CSV)",
+                           data=tersaring.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
+                           file_name="riwayat_prediksi.csv", mime="text/csv")
+        st.divider()
+        # Hapus dipisah dari Unduh dan perlu dicentang dulu agar tidak salah klik
+        with st.expander("⚠️ Hapus riwayat"):
+            yakin = st.checkbox("Saya yakin ingin menghapus seluruh riwayat sesi ini",
+                                key="yakin_hapus")
+            st.button("🗑 Hapus permanen", key="hapus_permanen", on_click=hapus_riwayat,
+                      disabled=not yakin)
 
 
 def grafik_kurva(data, seri, warna, judul, sumbu_x, sumbu_y):
