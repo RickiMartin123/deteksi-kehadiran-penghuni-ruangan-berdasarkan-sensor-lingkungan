@@ -13,7 +13,7 @@ Dosen pengampu: Rifky Akbar Vetian, S.Kom., M.T.I
 | Ricki Martin | 250210001 | Ketua: kodingan notebook, aplikasi, deployment, dan laporan |
 | Andi | 250210009 | Pengujian dan pengecekan aplikasi, laporan |
 | Ihsan Riyanda Julio | 250210056 | Kodingan notebook (Tahap 12–15), membantu aplikasi dan deployment |
-| Arya Satya Lie | 250210072 | - |
+| Arya Satya Lie | 250210072 | Tidak berkontribusi |
 | Onesimus Zebua | 250210099 | Pengujian dan pengecekan aplikasi, laporan |
 
 ## Deskripsi
@@ -61,17 +61,17 @@ Tiga algoritma dibandingkan dengan TimeSeriesSplit (fold 1, 2, 4, 5; fold 3 tida
 
 | Algoritma | F1 CV rata-rata |
 |---|---|
-| Logistic Regression | 0,7873 |
-| Decision Tree | 0,8240 |
-| Random Forest (bawaan) | 0,9112 |
-| Random Forest (setelah optimasi) | 0,9293 |
+| Logistic Regression | 0,787 |
+| Decision Tree | 0,824 |
+| Random Forest (bawaan) | 0,911 |
+| Random Forest (setelah optimasi) | 0,929 |
 
-Model final: Random Forest (`n_estimators=300`, `max_depth=5`, `min_samples_leaf=5`, ambang 0,5).
+Model final: Random Forest dengan 300 pohon, kedalaman maksimum 5, minimal 5 sampel per daun, dan ambang keputusan 0,50.
 
 | Data uji | Accuracy | Precision | Recall | F1 |
 |---|---|---|---|---|
-| Test 1 | 0,9629 | 0,9459 | 0,9527 | 0,9493 |
-| Test 2 | 0,9867 | 0,9720 | 0,9644 | 0,9682 |
+| Test 1 | 0,963 | 0,946 | 0,953 | 0,949 |
+| Test 2 | 0,987 | 0,972 | 0,964 | 0,968 |
 
 ## Versi
 
@@ -120,8 +120,8 @@ Buka http://127.0.0.1:8501. File `model_final.joblib` sudah disertakan; untuk me
 
 | Temperature | Humidity | Light | CO2 | HumidityRatio | Hasil |
 |---|---|---|---|---|---|
-| 20,5 | 25 | 0 | 440 | 0,0037 | Tidak terisi (peluang terisi 0,04%) |
-| 23 | 27 | 450 | 900 | 0,0047 | Terisi (86,16%) |
+| 20,50 | 25,00 | 0,00 | 440,00 | 0,003700 | Tidak terisi (peluang terisi 0,04%) |
+| 23,00 | 27,00 | 450,00 | 900,00 | 0,004700 | Terisi (86,16%) |
 
 | Contoh 1: tidak terisi | Contoh 2: terisi |
 |---|---|
