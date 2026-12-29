@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import math
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -31,13 +32,13 @@ ANGGOTA = [
 # ---------------------------------------------------------------- keterangan fitur
 FITUR = ["Temperature", "Humidity", "Light", "CO2", "HumidityRatio"]
 INFO = {
-    "Temperature": {"unit": "°C", "arti": "Suhu ruangan", "contoh": "21.50", "desimal": 2},
-    "Humidity": {"unit": "%", "arti": "Kelembapan relatif udara", "contoh": "27.50", "desimal": 2},
-    "Light": {"unit": "Lux", "arti": "Intensitas cahaya", "contoh": "430", "desimal": 1},
-    "CO2": {"unit": "ppm", "arti": "Konsentrasi karbon dioksida", "contoh": "750", "desimal": 1},
+    "Temperature": {"unit": "°C", "arti": "Suhu ruangan", "contoh": "21,50", "desimal": 2},
+    "Humidity": {"unit": "%", "arti": "Kelembapan relatif udara", "contoh": "27,50", "desimal": 2},
+    "Light": {"unit": "Lux", "arti": "Intensitas cahaya", "contoh": "430", "desimal": 2},
+    "CO2": {"unit": "ppm", "arti": "Konsentrasi karbon dioksida", "contoh": "750", "desimal": 2},
     "HumidityRatio": {"unit": "kg/kg",
                       "arti": "Rasio kelembapan (turunan suhu dan kelembapan relatif)",
-                      "contoh": "0.004250", "desimal": 6},
+                      "contoh": "0,004250", "desimal": 6},
 }
 # Batas wajar untuk menolak isian yang tidak masuk akal (pilihan kelompok, bukan angka dari dataset).
 BATAS = {"Temperature": (-10.0, 50.0), "Humidity": (0.0, 100.0), "Light": (0.0, 100000.0),
@@ -137,6 +138,14 @@ div[class*="st-key-nav_"] .stButton > button[kind="primary"] {
 
 /* Tombol contoh ketiga dan Reset */
 div[class*="st-key-contoh_co2"] .stButton > button {background: #b45309 !important; color: #fff !important;}
+/* Tabel: teks panjang turun baris, tidak terpotong */
+.tabel-wrap {overflow-x: auto; margin-bottom: .8rem;}
+.tabel-wrap table {width: 100%; border-collapse: collapse; font-size: .84rem;}
+.tabel-wrap th, .tabel-wrap td {border: 1px solid #34415e !important; padding: .4rem .55rem;
+    text-align: left !important; vertical-align: top;}
+.tabel-wrap th {background: #1f2940; font-weight: 600;}
+.tabel-lebar td:last-child {min-width: 15rem;}
+
 /* Animasi */
 .stButton > button {transition: transform .15s ease, box-shadow .15s ease, filter .15s ease !important;}
 .stButton > button:hover {transform: translateY(-3px); box-shadow: 0 8px 18px rgba(0,0,0,.45) !important;}
@@ -158,7 +167,43 @@ def fmt(angka, desimal=2):
 
 
 def format_input(fitur, nilai):
-    return f"{nilai:.{INFO[fitur]['desimal']}f}"
+    return fmt(nilai, INFO[fitur]["desimal"])
+
+
+def baca_angka(fitur, teks):
+    """Baca isian gaya Indonesia (1.047,50). Titik desimal (21.5) tetap diterima."""
+    t = str(teks).replace(" ", "")
+    if "," in t:
+        if not re.fullmatch(r"-?(\d{1,3}(\.\d{3})+|\d*)(,\d*)?", t):
+            raise ValueError(t)
+        t = t.replace(".", "").replace(",", ".")
+    elif fitur in ("Light", "CO2") and re.fullmatch(r"-?[1-9]\d{0,2}(\.\d{3})+", t):
+        t = t.replace(".", "")  # titik sebagai pemisah ribuan
+    return float(t)
+
+
+def label_id(nilai, desimal=2):
+    """Ekspresi Vega agar angka pada grafik memakai titik ribuan dan koma desimal."""
+    return (f"replace(replace(replace(format({nilai}, ',.{desimal}f'), /,/g, 'X'), "
+            f"/[.]/g, ','), /X/g, '.')")
+
+
+def tabel(df, kelas="tabel-biasa"):
+    """Tabel statis yang membungkus teks panjang sehingga semua kolom terbaca."""
+    st.markdown(f'<div class="tabel-wrap {kelas}">{df.to_html(index=False, border=0)}</div>',
+                unsafe_allow_html=True)
+
+
+NAMA_PARAMETER = {"n_estimators": "Jumlah pohon", "max_depth": "Kedalaman maksimum",
+                  "min_samples_leaf": "Sampel minimum per daun"}
+
+
+def teks_parameter(parameter):
+    """Parameter model dalam kalimat biasa, bukan format kode."""
+    if not isinstance(parameter, dict) or not parameter:
+        return "-"
+    return "; ".join(f"{NAMA_PARAMETER.get(k, k)}: "
+                     f"{'tanpa batas' if v is None else fmt(v, 0)}" for k, v in parameter.items())
 
 
 def ambil_pertama(kamus, *kunci, bawaan="-"):
@@ -300,15 +345,15 @@ def periksa_masukan(teks):
     for f in FITUR:
         satuan = INFO[f]["unit"]
         contoh = INFO[f]["contoh"]
-        mentah = str(teks.get(f, "")).strip().replace(",", ".")
+        mentah = str(teks.get(f, "")).strip()
         if mentah == "":
             galat.append(f"{f} belum diisi. Contoh isian: {contoh} {satuan}.")
             continue
         try:
-            angka = float(mentah)
+            angka = baca_angka(f, mentah)
         except ValueError:
-            galat.append(f"{f} harus berupa angka tanpa pemisah ribuan "
-                         f"(contoh: {contoh} {satuan}). Pakai titik atau koma untuk desimal.")
+            galat.append(f"{f} harus berupa angka (contoh: {contoh} {satuan}). "
+                         "Pakai koma untuk desimal dan titik untuk ribuan.")
             continue
         if not math.isfinite(angka):
             galat.append(f"{f} harus berupa angka biasa, bukan inf atau nan "
@@ -316,11 +361,12 @@ def periksa_masukan(teks):
             continue
         bawah, atas = BATAS[f]
         if angka < bawah or angka > atas:
-            galat.append(f"{f} bernilai {angka:g} {satuan}, di luar batas. Nilai harus antara "
-                         f"{bawah:g} dan {atas:g} {satuan} (contoh: {contoh}).")
+            galat.append(f"{f} bernilai {fmt(angka, INFO[f]['desimal'])} {satuan}, di luar batas. "
+                         f"Nilai harus antara {fmt(bawah, INFO[f]['desimal'])} dan "
+                         f"{fmt(atas, INFO[f]['desimal'])} {satuan} (contoh: {contoh}).")
             continue
         if f in HARUS_POSITIF and angka <= 0:
-            galat.append(f"{f} harus lebih dari 0 {satuan}, bukan {angka:g} (contoh: {contoh}).")
+            galat.append(f"{f} harus lebih dari 0 {satuan}, bukan {fmt(angka, INFO[f]['desimal'])} (contoh: {contoh}).")
             continue
         nilai[f] = angka
     return nilai, galat
@@ -368,7 +414,7 @@ DAFTAR_HALAMAN = [("Beranda", "🏠"), ("Prediksi", "🔮"), ("Prediksi Berkas",
                   ("Evaluasi Model", "📊"), ("Tentang", "ℹ️")]
 for i, (nama_halaman, emoji) in enumerate(DAFTAR_HALAMAN):
     st.sidebar.button(
-        f"{emoji}  {nama_halaman}", key=f"nav_{i}", use_container_width=True,
+        f"{emoji}  {nama_halaman}", key=f"nav_{i}", width="stretch",
         type="primary" if st.session_state["halaman"] == nama_halaman else "secondary",
         on_click=pilih_halaman, args=(nama_halaman,))
 st.sidebar.divider()
@@ -397,32 +443,32 @@ optimasi = paket.get("optimasi") or {}
 df_contoh = pd.DataFrame([
     {"Waktu": "2015-02-04 17:51:00",
      "Suhu (°C)": fmt(23.18, 2), "Kelembapan (%)": fmt(27.272, 2),
-     "Light (Lux)": fmt(426, 1), "CO2 (ppm)": fmt(721.25, 1),
+     "Light (Lux)": fmt(426, 2), "CO2 (ppm)": fmt(721.25, 2),
      "HumidityRatio (kg/kg)": fmt(0.004792988, 6),
      "Status dataset": "Terisi (1)"},
     {"Waktu": "2015-02-04 18:07:00",
      "Suhu (°C)": fmt(23.00, 2), "Kelembapan (%)": fmt(27.20, 2),
-     "Light (Lux)": fmt(0.0, 1), "CO2 (ppm)": fmt(681.5, 1),
+     "Light (Lux)": fmt(0.0, 2), "CO2 (ppm)": fmt(681.5, 2),
      "HumidityRatio (kg/kg)": fmt(0.004727951, 6),
      "Status dataset": "Tidak terisi (0)"},
     {"Waktu": "2015-02-04 20:10:00",
      "Suhu (°C)": fmt(21.79, 2), "Kelembapan (%)": fmt(27.05, 2),
-     "Light (Lux)": fmt(0.0, 1), "CO2 (ppm)": fmt(531.0, 1),
+     "Light (Lux)": fmt(0.0, 2), "CO2 (ppm)": fmt(531.0, 2),
      "HumidityRatio (kg/kg)": fmt(0.004365912, 6),
      "Status dataset": "Tidak terisi (0)"},
     {"Waktu": "2015-02-04 20:19:59",
      "Suhu (°C)": fmt(21.70, 2), "Kelembapan (%)": fmt(26.89, 2),
-     "Light (Lux)": fmt(0.0, 1), "CO2 (ppm)": fmt(530.0, 1),
+     "Light (Lux)": fmt(0.0, 2), "CO2 (ppm)": fmt(530.0, 2),
      "HumidityRatio (kg/kg)": fmt(0.004315936, 6),
      "Status dataset": "Tidak terisi (0)"},
     {"Waktu": "2015-02-02 14:19:00",
      "Suhu (°C)": fmt(23.70, 2), "Kelembapan (%)": fmt(26.272, 2),
-     "Light (Lux)": fmt(585.2, 1), "CO2 (ppm)": fmt(749.2, 1),
+     "Light (Lux)": fmt(585.2, 2), "CO2 (ppm)": fmt(749.2, 2),
      "HumidityRatio (kg/kg)": fmt(0.004764163, 6),
      "Status dataset": "Terisi (1)"},
     {"Waktu": "2015-02-11 15:23:59",
      "Suhu (°C)": fmt(21.89, 2), "Kelembapan (%)": fmt(31.55, 2),
-     "Light (Lux)": fmt(436.5, 1), "CO2 (ppm)": fmt(1047, 1),
+     "Light (Lux)": fmt(436.5, 2), "CO2 (ppm)": fmt(1047, 2),
      "HumidityRatio (kg/kg)": fmt(0.005129660, 6),
      "Status dataset": "Tidak terisi (0)"},
 ])
@@ -447,19 +493,19 @@ def render_beranda():
     st.caption("Contoh baris dari ketiga berkas: `datatraining.txt` (data latih), "
                "`datatest.txt` (uji sebelum data latih), dan `datatest2.txt` (uji sesudah). "
                "Nilai Light = 0 berarti tidak ada cahaya yang terukur.")
-    st.dataframe(df_contoh, hide_index=True)
+    tabel(df_contoh)
 
     st.markdown("#### Mulai")
     st.caption("Pilih halaman yang ingin dibuka.")
     kol_a, kol_b, kol_c = st.columns(3)
     with kol_a:
-        st.button("▶ Masuk ke Prediksi", key="cta_prediksi", use_container_width=True,
+        st.button("▶ Masuk ke Prediksi", key="cta_prediksi", width="stretch",
                   on_click=pilih_halaman, args=("Prediksi",))
     with kol_b:
-        st.button("📊 Lihat Evaluasi Model", key="cta_evaluasi", use_container_width=True,
+        st.button("📊 Lihat Evaluasi Model", key="cta_evaluasi", width="stretch",
                   on_click=pilih_halaman, args=("Evaluasi Model",))
     with kol_c:
-        st.button("ℹ️ Buka Tab Tentang", key="cta_tentang", use_container_width=True,
+        st.button("ℹ️ Buka Tab Tentang", key="cta_tentang", width="stretch",
                   on_click=pilih_halaman, args=("Tentang",))
 
 
@@ -472,14 +518,17 @@ def grafik_posisi_input(nilai):
     urutan = ["Input", "Median terisi", "Median kosong"]
     for kolom, f in zip(st.columns(len(FITUR)), FITUR):
         data = pd.DataFrame({"Jenis": urutan, "Nilai": [nilai[f], median[1][f], median[0][f]]})
+        data["Teks"] = [fmt(v, INFO[f]["desimal"]) for v in data["Nilai"]]
+        desimal_sumbu = {"Light": 0, "CO2": 0, "HumidityRatio": 4}.get(f, 2)
         grafik = alt.Chart(data).mark_bar(cornerRadiusEnd=4).encode(
             x=alt.X("Jenis:N", sort=urutan, title=None, axis=None),
-            y=alt.Y("Nilai:Q", title=None),
+            y=alt.Y("Nilai:Q", title=None,
+                    axis=alt.Axis(labelExpr=label_id("datum.value", desimal_sumbu))),
             color=alt.Color("Jenis:N", legend=None, scale=alt.Scale(
                 domain=urutan, range=["#3b82f6", "#22c55e", "#ef4444"])),
-            tooltip=["Jenis", alt.Tooltip("Nilai:Q", format=".6~f")],
-        ).properties(height=200, title=f"{f} ({INFO[f]['unit']})")
-        kolom.altair_chart(grafik, use_container_width=True)
+            tooltip=[alt.Tooltip("Jenis:N"), alt.Tooltip("Teks:N", title="Nilai")],
+        ).properties(height=200, title=alt.TitleParams([f, f"({INFO[f]['unit']})"]))
+        kolom.altair_chart(grafik, width="stretch")
     st.caption("Biru: input · Hijau: median ruangan terisi · Merah: median ruangan kosong.")
 
 
@@ -491,15 +540,30 @@ def render_massal():
     if berkas is None:
         return
     try:
-        df = pd.read_csv(berkas, sep=None, engine="python")
+        baris_pertama = berkas.readline().decode("utf-8-sig", errors="ignore")
+        berkas.seek(0)
+        # Berkas berpemisah titik koma (hasil unduhan) memakai koma sebagai desimal
+        df = pd.read_csv(berkas, sep=";" if ";" in baris_pertama else None, engine="python")
     except Exception:
-        st.error("Berkas tidak dapat dibaca. Pastikan formatnya CSV atau TXT berpemisah koma.")
+        st.error("Berkas tidak dapat dibaca. Pastikan formatnya CSV atau TXT.")
         return
     kurang = [f for f in FITUR if f not in df.columns]
     if kurang:
         st.error("Kolom belum ada: " + ", ".join(kurang))
         return
-    angka = df[FITUR].apply(pd.to_numeric, errors="coerce")
+    def ke_angka(kolom):
+        if pd.api.types.is_numeric_dtype(kolom):
+            return kolom
+
+        def satu(v):
+            try:
+                t = str(v).strip()
+                return baca_angka(kolom.name, t) if "," in t else float(t)
+            except ValueError:
+                return float("nan")
+        return kolom.map(satu)
+
+    angka = df[FITUR].apply(ke_angka)
     sah = angka.notna().all(axis=1)
     for f in FITUR:
         sah &= angka[f].between(*BATAS[f])
@@ -511,6 +575,7 @@ def render_massal():
     if (~sah).any():
         st.warning(f"{fmt(int((~sah).sum()), 0)} baris dilewati karena kosong atau tidak sah.")
     hasil = df[sah].copy()
+    hasil[FITUR] = angka[sah]
     hasil["Prediksi"] = model.predict(angka[sah])
     hasil["Peluang terisi (%)"] = (model.predict_proba(angka[sah])[:, 1] * 100).round(2)
 
@@ -531,11 +596,16 @@ def render_massal():
             for kolom, (nama, skor) in zip(st.columns(4), [
                     ("Accuracy", float((y == p).mean())), ("Precision", presisi),
                     ("Recall", recall), ("F1", f1)]):
-                kolom.metric(nama, fmt(skor, 4))
+                kolom.metric(nama, fmt(skor, 3))
 
-    st.dataframe(hasil.head(1000), hide_index=True)
+    tampil = hasil.head(1000).copy()
+    for f in FITUR:
+        tampil[f] = tampil[f].map(lambda v, d=INFO[f]["desimal"]: fmt(v, d))
+    tampil["Peluang terisi (%)"] = tampil["Peluang terisi (%)"].map(fmt)
+    st.dataframe(tampil, hide_index=True)
     st.caption("Tabel menampilkan paling banyak 1.000 baris; unduhan berisi semua baris.")
-    st.download_button("⬇️ Unduh hasil (CSV)", hasil.to_csv(index=False).encode("utf-8"),
+    st.download_button("⬇️ Unduh hasil (CSV)",
+                       hasil.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
                        "hasil_prediksi.csv", "text/csv")
 
 
@@ -545,8 +615,7 @@ def ilustrasi_ruangan(terisi):
     lampu = "#facc15" if terisi else "#475569"
     isi = ('<polygon points="200,42 120,190 280,190" fill="#fef9c3" opacity=".75"/>'
            '<circle cx="200" cy="112" r="17" fill="#7c3aed"/>'
-           '<path d="M170 172q0-38 30-38t30 38z" fill="#7c3aed"/>') if terisi else (
-           '<text x="300" y="80" font-size="30" fill="#94a3b8">z z</text>')
+           '<path d="M170 172q0-38 30-38t30 38z" fill="#7c3aed"/>') if terisi else ""
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 220">'
            f'<rect width="400" height="220" rx="18" fill="{dinding}"/>'
            f'<rect y="190" width="400" height="30" fill="#78350f"/>'
@@ -571,8 +640,8 @@ def render_prediksi():
     kolom = st.columns(4)
     for kol, (label, kunci, nama) in zip(kolom, tombol_contoh):
         if nama in contoh_nyata:
-            kol.button(label, key=kunci, on_click=isi_contoh, args=(nama,), use_container_width=True)
-    kolom[3].button("↺ Reset", key="reset", on_click=kosongkan_input, use_container_width=True)
+            kol.button(label, key=kunci, on_click=isi_contoh, args=(nama,), width="stretch")
+    kolom[3].button("↺ Reset", key="reset", on_click=kosongkan_input, width="stretch")
 
     contoh_terpilih = contoh_nyata.get(st.session_state["pilihan_contoh"])
     if contoh_terpilih:
@@ -589,8 +658,10 @@ def render_prediksi():
             st.text_input(
                 f"{IKON[f]} {f} ({INFO[f]['unit']})", key=f"input_{f}",
                 placeholder=f"contoh: {INFO[f]['contoh']}",
-                help=f"{INFO[f]['arti']}. Rentang data latih: {bawah:.4g} sampai {atas:.4g} "
-                     f"{INFO[f]['unit']}. Batas isian: {batas_bawah:g} sampai {batas_atas:g}.")
+                help=f"{INFO[f]['arti']}. Rentang data latih: {fmt(bawah, INFO[f]['desimal'])} sampai "
+                     f"{fmt(atas, INFO[f]['desimal'])} {INFO[f]['unit']}. Batas isian: "
+                     f"{fmt(batas_bawah, INFO[f]['desimal'])} sampai "
+                     f"{fmt(batas_atas, INFO[f]['desimal'])}.")
 
         kol_kiri, kol_kanan = st.columns(2)
         with kol_kiri:
@@ -600,7 +671,7 @@ def render_prediksi():
             _input("Light")
             _input("CO2")
         _input("HumidityRatio")
-        tombol = st.form_submit_button("Prediksi status ruangan", use_container_width=True)
+        tombol = st.form_submit_button("Prediksi status ruangan", width="stretch")
 
     st.markdown("##### Langkah 3 — Hasil prediksi")
 
@@ -651,22 +722,22 @@ def render_prediksi():
     else:
         kelas, p1, p0 = hasil["kelas"], hasil["p1"], hasil["p0"]
         nilai = hasil["nilai"]
-        ambang = float(st.session_state.get("slider_threshold", 0.5))
-
-        ikon, warna = ("🟢", "#166534") if kelas == 1 else ("🔴", "#991b1b")
+        warna = "#166534" if kelas == 1 else "#991b1b"
         peluang = p1 if kelas == 1 else p0
         st.markdown(
             f'<div class="kartu-hasil" style="background:{warna};border-radius:20px;'
             f'padding:28px 20px;text-align:center;color:#fff;margin-bottom:12px">'
-            f'<div style="font-size:2.1rem;font-weight:800">{ikon} Ruangan {nama_kelas[kelas].upper()}</div>'
+            f'<div style="font-size:2.1rem;font-weight:800">Ruangan {nama_kelas[kelas].upper()}</div>'
             f'<div style="font-size:3.2rem;font-weight:800;line-height:1.2">{fmt(peluang * 100, 2)}%</div>'
             f'<div>peluang {nama_kelas[kelas].lower()}</div></div>', unsafe_allow_html=True)
         st.markdown(ilustrasi_ruangan(kelas == 1), unsafe_allow_html=True)
-        st.caption(f"Ambang model 0,5 · Waktu prediksi (UTC): {hasil['waktu']}")
+        st.caption(f"Ambang model 0,50 · Waktu prediksi (UTC): {hasil['waktu']}")
 
         with st.expander("Simulasi ambang keputusan"):
-            st.slider("Simulasi ambang keputusan (hanya simulasi; model tetap 0,5)", 0.05, 0.95,
-                      float(ambang), 0.05, key="slider_threshold")
+            ambang = st.select_slider(
+                "Simulasi ambang keputusan (hanya simulasi; model tetap 0,50)",
+                options=[round(i * 0.05, 2) for i in range(1, 20)], value=0.5,
+                format_func=fmt, key="slider_threshold")
             label_simulasi = nama_kelas[1 if p1 >= ambang else 0]
             kol_sim, _ = st.columns([1, 4])
             with kol_sim:
@@ -674,7 +745,7 @@ def render_prediksi():
                     st.success(f"Perkiraan dengan ambang ini: ruangan {label_simulasi.upper()}")
                 else:
                     st.info(f"Perkiraan dengan ambang ini: ruangan {label_simulasi.upper()}")
-            st.caption(f"Peluang terisi {fmt(p1 * 100, 2)}%; ambang = {fmt(ambang * 100, 0)}%.")
+            st.caption(f"Peluang terisi {fmt(p1 * 100, 2)}%; ambang = {fmt(ambang * 100)}%.")
 
         st.markdown("###### Perbandingan dengan label dataset")
         if hasil["cocok_nama"]:
@@ -700,10 +771,10 @@ def render_prediksi():
         hr_selisih = hasil.get("hr_selisih")
         if hr_selisih is not None:
             if abs(hr_selisih) <= 0.0004:
-                st.caption(f"✅ Konsistensi HumidityRatio: selisih {hr_selisih:.6f} kg/kg — "
+                st.caption(f"✅ Konsistensi HumidityRatio: selisih {fmt(hr_selisih, 6)} kg/kg — "
                            "sesuai pembacaan sensor.")
             else:
-                st.warning(f"⚠️ Konsistensi HumidityRatio: selisih {hr_selisih:.6f} kg/kg "
+                st.warning(f"⚠️ Konsistensi HumidityRatio: selisih {fmt(hr_selisih, 6)} kg/kg "
                            "(rumus tekanan uap setara). Pembacaan sensor kemungkinan tidak "
                            "konsisten.")
 
@@ -713,9 +784,9 @@ def render_prediksi():
                        "dipercaya: " + ", ".join(luar))
 
         st.markdown("###### Ringkasan input")
-        st.dataframe(pd.DataFrame([{"Fitur": f, "Arti": INFO[f]["arti"],
-                                    "Nilai": fmt(nilai[f], INFO[f]["desimal"]),
-                                    "Satuan": INFO[f]["unit"]} for f in FITUR]).set_index("Fitur"))
+        tabel(pd.DataFrame([{"Fitur": f, "Arti": INFO[f]["arti"],
+                             "Nilai": fmt(nilai[f], INFO[f]["desimal"]),
+                             "Satuan": INFO[f]["unit"]} for f in FITUR]))
 
         interpretasi = buat_interpretasi(nilai, kelas)
         if interpretasi:
@@ -724,8 +795,6 @@ def render_prediksi():
                     st.write("- " + poin)
 
         grafik_posisi_input(nilai)
-
-        st.caption(teks_id_model)
 
 
 def render_riwayat():
@@ -755,40 +824,74 @@ def render_riwayat():
         tersaring = tersaring[tersaring["Status"] == filter_status]
     if prob_min > 0:
         tersaring = tersaring[tersaring["Prob. Terisi (%)"] >= prob_min]
+
+    # Salinan untuk ditampilkan (format angka Indonesia)
+    tampil = tersaring.astype(object).copy()
+    desimal_kolom = {"Prob. Terisi (%)": 2, "Prob. Tidak terisi (%)": 2, "Temperature (°C)": 2,
+                     "Humidity (%)": 2, "Light (Lux)": 2, "CO2 (ppm)": 2, "HumidityRatio (kg/kg)": 6}
+    for kolom, d in desimal_kolom.items():
+        tampil[kolom] = tampil[kolom].map(lambda v, d=d: fmt(v, d))
     if kata_kunci:
-        kena = tersaring.astype(str).apply(
-            lambda kol: kol.str.contains(kata_kunci, case=False, na=False)).any(axis=1)
-        tersaring = tersaring[kena]
+        kena = tampil.astype(str).apply(
+            lambda kol: kol.str.contains(kata_kunci, case=False, na=False, regex=False)).any(axis=1)
+        tampil, tersaring = tampil[kena], tersaring[kena]
 
     st.caption(f"Menampilkan {fmt(len(tersaring), 0)} dari {fmt(len(df_riwayat), 0)} catatan.")
-    st.dataframe(tersaring, hide_index=True)
+    st.dataframe(tampil, hide_index=True)
 
-    if not len(riwayat):
+    if not riwayat:
         st.markdown(
             '<div class="badge-empty" style="width:100%;box-sizing:border-box;"><b>Belum ada '
             'prediksi.</b> Isi formulir di tab Prediksi, hasilnya akan tercatat di sini. '
             'Prediksi ini hanya tersimpan sesaat di sesi browser ini — jika halaman di-refresh atau '
             'tab ditutup, riwayat akan hilang.</div>', unsafe_allow_html=True)
     else:
-        if len(riwayat) > 0:
-            st.markdown("**Ringkasan prediksi sesi ini**")
-            df_bar = df_riwayat["Status"].value_counts().rename_axis("Status").reset_index(name="Jumlah")
-            st.bar_chart(df_bar.set_index("Status"))
-            st.caption("Jumlah prediksi per kelas pada sesi ini.")
-            st.line_chart(pd.DataFrame({
-                "Probabilitas terisi (%)": [r["Prob. Terisi (%)"] for r in riwayat]},
-                index=[f"Prediksi {i+1}" for i in range(len(riwayat))]))
-            st.caption("Probabilitas terisi per prediksi selama sesi ini.")
+        st.markdown("**Ringkasan prediksi sesi ini**")
+        jumlah = df_riwayat["Status"].value_counts().rename_axis("Status").reset_index(name="Jumlah")
+        batang = alt.Chart(jumlah).mark_bar(color="#3b82f6", cornerRadiusEnd=4).encode(
+            x=alt.X("Status:N", sort=["Terisi", "Tidak terisi"], title="Status",
+                    axis=alt.Axis(labelAngle=0)),
+            y=alt.Y("Jumlah:Q", title="Jumlah", scale=alt.Scale(domain=[0, int(jumlah["Jumlah"].max())]),
+                    axis=alt.Axis(tickMinStep=1, labelExpr=label_id("datum.value", 0))),
+        ).properties(height=260)
+        st.altair_chart(batang, width="stretch")
+        st.caption("Jumlah prediksi per kelas pada sesi ini.")
+
+        urut = pd.DataFrame({"Prediksi ke": range(1, len(riwayat) + 1),
+                             "Peluang": [r["Prob. Terisi (%)"] for r in reversed(riwayat)]})
+        urut["Teks"] = urut["Peluang"].map(fmt)
+        garis = alt.Chart(urut).mark_line(point=True, color="#3b82f6").encode(
+            x=alt.X("Prediksi ke:O", title="Prediksi ke", axis=alt.Axis(labelAngle=0)),
+            y=alt.Y("Peluang:Q", title="Peluang terisi (%)", scale=alt.Scale(domain=[0, 100]),
+                    axis=alt.Axis(labelExpr=label_id("datum.value", 0))),
+            tooltip=[alt.Tooltip("Prediksi ke:O"), alt.Tooltip("Teks:N", title="Peluang (%)")],
+        ).properties(height=260)
+        st.altair_chart(garis, width="stretch")
+        st.caption("Peluang terisi per prediksi, urut dari yang pertama sampai terbaru.")
 
         kol_unduh, kol_hapus = st.columns(2)
         with kol_unduh:
             st.download_button("⬇ Unduh riwayat (CSV)",
-                               data=tersaring.to_csv(index=False).encode("utf-8"),
-                               file_name="riwayat_prediksi.csv", mime="text/csv",
-                               use_container_width=True)
+                               data=tersaring.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
+                               file_name="riwayat_prediksi.csv", mime="text/csv", width="stretch")
         with kol_hapus:
-            st.button("🗑 Hapus riwayat", on_click=hapus_riwayat, use_container_width=True,
+            st.button("🗑 Hapus riwayat", on_click=hapus_riwayat, width="stretch",
                       help="Menghapus seluruh catatan riwayat pada sesi ini secara permanen.")
+
+
+def grafik_kurva(data, seri, warna, judul, sumbu_x, sumbu_y):
+    """Kurva dengan garis baseline putus-putus dan label sumbu."""
+    skala = alt.Scale(domain=[0, 1])
+    sumbu = alt.Axis(labelExpr=label_id("datum.value", 2))
+    return alt.Chart(data, title=judul).mark_line(clip=True).encode(
+        x=alt.X("x:Q", title=sumbu_x, scale=skala, axis=sumbu),
+        y=alt.Y("y:Q", title=sumbu_y, scale=skala, axis=sumbu),
+        color=alt.Color("Seri:N", scale=alt.Scale(domain=seri, range=warna),
+                        legend=alt.Legend(orient="bottom", title=None, columns=2, labelLimit=0)),
+        strokeDash=alt.StrokeDash("Baseline:N", legend=None,
+                                  scale=alt.Scale(domain=["tidak", "ya"], range=[[1, 0], [6, 4]])),
+        order="urutan:Q",
+    ).properties(height=340)
 
 
 def render_evaluasi():
@@ -811,14 +914,14 @@ def render_evaluasi():
                 "Berkas": nama,
                 "Periode": ambil_pertama(e, "periode"),
                 "Baris": fmt(ambil_pertama(e, "baris", bawaan=0), 0),
-                "Accuracy": fmt(ambil_pertama(e, "accuracy", bawaan=0.0), 4),
-                "Precision": fmt(ambil_pertama(e, "precision", bawaan=0.0), 4),
-                "Recall": fmt(ambil_pertama(e, "recall", bawaan=0.0), 4),
-                "F1": fmt(ambil_pertama(e, "f1", bawaan=0.0), 4),
-                "ROC-AUC": fmt(ambil_pertama(e, "roc_auc", bawaan=0.0), 4),
-                "PR-AP": fmt(ambil_pertama(e, "pr_ap", bawaan=0.0), 4),
+                "Accuracy": fmt(ambil_pertama(e, "accuracy", bawaan=0.0), 3),
+                "Precision": fmt(ambil_pertama(e, "precision", bawaan=0.0), 3),
+                "Recall": fmt(ambil_pertama(e, "recall", bawaan=0.0), 3),
+                "F1": fmt(ambil_pertama(e, "f1", bawaan=0.0), 3),
+                "ROC-AUC": fmt(ambil_pertama(e, "roc_auc", bawaan=0.0), 3),
+                "PR-AP": fmt(ambil_pertama(e, "pr_ap", bawaan=0.0), 3),
             })
-        st.dataframe(pd.DataFrame(baris_eval), hide_index=True)
+        tabel(pd.DataFrame(baris_eval))
         st.caption("Test 1 berasal dari periode sebelum data latih dan Test 2 dari periode "
                    "sesudahnya, sehingga Test 2 paling mirip dengan pemakaian sebenarnya.")
 
@@ -836,16 +939,18 @@ def render_evaluasi():
                          f"{fmt(ambil_pertama(e, 'baris', bawaan=0), 0)} baris.")
                 nama_sumbu = ["Tidak terisi", "Terisi"]
                 data = pd.DataFrame([{"Aktual": nama_sumbu[i], "Prediksi": nama_sumbu[j],
-                                      "Jumlah": cm[i][j], "Persen": cm[i][j] / max(sum(cm[i]), 1)}
+                                      "Jumlah": cm[i][j], "Teks": fmt(cm[i][j], 0),
+                                      "Persen": cm[i][j] / max(sum(cm[i]), 1)}
                                      for i in range(2) for j in range(2)])
                 dasar = alt.Chart(data).encode(
                     x=alt.X("Prediksi:N", sort=nama_sumbu, axis=alt.Axis(labelAngle=0)),
                     y=alt.Y("Aktual:N", sort=nama_sumbu))
-                kotak = dasar.mark_rect().encode(color=alt.Color(
+                kotak = dasar.mark_rect().encode(tooltip=[alt.Tooltip("Aktual:N"), alt.Tooltip("Prediksi:N"),
+                                                     alt.Tooltip("Teks:N", title="Jumlah")], color=alt.Color(
                     "Persen:Q", legend=None, scale=alt.Scale(range=["#111c33", "#2563eb"], domain=[0, 1])))
                 angka_sel = dasar.mark_text(fontSize=20, fontWeight="bold", color="white").encode(
-                    text=alt.Text("Jumlah:Q", format="d"))
-                st.altair_chart((kotak + angka_sel).properties(height=240), use_container_width=True)
+                    text=alt.Text("Teks:N"))
+                st.altair_chart((kotak + angka_sel).properties(height=240), width="stretch")
 
         kepentingan = paket.get("kepentingan_fitur") or {}
         if kepentingan:
@@ -854,13 +959,18 @@ def render_evaluasi():
                 sorted(kepentingan.items(), key=lambda x: x[1], reverse=True),
                 columns=["Fitur", "Kepentingan"])
             df_kep["Kepentingan"] = (df_kep["Kepentingan"] * 100).round(2)
+            df_kep["Teks"] = df_kep["Kepentingan"].map(fmt)
+            urutan_fitur = list(df_kep["Fitur"])
             dasar = alt.Chart(df_kep).encode(
-                y=alt.Y("Fitur:N", sort="-x", title=None),
-                x=alt.X("Kepentingan:Q", title="Kepentingan (%)"))
-            st.altair_chart((dasar.mark_bar(color="#3b82f6", cornerRadiusEnd=5)
-                             + dasar.mark_text(align="left", dx=5, color="#e2e8f0").encode(
-                                 text=alt.Text("Kepentingan:Q", format=".2f"))
-                             ).properties(height=240), use_container_width=True)
+                y=alt.Y("Fitur:N", sort=urutan_fitur, title=None),
+                x=alt.X("Kepentingan:Q", title="Kepentingan (%)",
+                        scale=alt.Scale(domain=[0, float(df_kep["Kepentingan"].max()) * 1.12]),
+                        axis=alt.Axis(labelExpr=label_id("datum.value", 0))))
+            st.altair_chart(
+                (dasar.mark_bar(color="#3b82f6", cornerRadiusEnd=5).encode(
+                    tooltip=[alt.Tooltip("Fitur:N"), alt.Tooltip("Teks:N", title="Kepentingan (%)")])
+                 + dasar.mark_text(align="left", dx=5, color="#e2e8f0").encode(text="Teks:N")
+                 ).properties(height=240), width="stretch")
             st.caption("Ukuran seberapa banyak tiap fitur dipakai model untuk memisahkan kedua "
                        "kelas. Ini bukan hubungan sebab-akibat, dan fitur yang saling berkorelasi "
                        "dapat berbagi kepentingan.")
@@ -870,16 +980,33 @@ def render_evaluasi():
         ada_kurva = [n for n in ("Test 1", "Test 2")
                      if isinstance(kurva.get(n), dict) and "tpr" in kurva[n]]
         if grid and ada_kurva:
-            st.markdown("###### Kurva ROC dan Precision-Recall")
+            roc, pr, dasar_pr = [], [], []
+            for n in ada_kurva:
+                for i, x in enumerate(grid):
+                    roc.append({"x": x, "y": kurva[n]["tpr"][i], "Seri": n, "Baseline": "tidak", "urutan": i})
+                    pr.append({"x": x, "y": kurva[n]["precision"][i], "Seri": n, "Baseline": "tidak",
+                               "urutan": i})
+                # Baseline PR = proporsi ruangan terisi pada berkas uji itu
+                cm = evaluasi[n]["cm"]
+                proporsi = sum(cm[1]) / (sum(cm[0]) + sum(cm[1]))
+                nama_dasar = f"Baseline {n} ({fmt(proporsi, 3)})"
+                dasar_pr.append(nama_dasar)
+                pr += [{"x": x, "y": proporsi, "Seri": nama_dasar, "Baseline": "ya", "urutan": x}
+                       for x in (0, 1)]
+            acak = "Baseline acak (0,500)"
+            roc += [{"x": x, "y": x, "Seri": acak, "Baseline": "ya", "urutan": x} for x in (0, 1)]
+            warna = ["#60a5fa", "#fb923c"][:len(ada_kurva)]
             kol_kurva = st.columns(2)
             with kol_kurva[0]:
-                st.write("Kurva ROC — sumbu x false positive rate, sumbu y true positive rate")
-                st.line_chart(pd.DataFrame({n: kurva[n]["tpr"] for n in ada_kurva}, index=grid))
+                st.altair_chart(grafik_kurva(pd.DataFrame(roc), ada_kurva + [acak], warna + ["#94a3b8"],
+                                             "Kurva ROC", "False Positive Rate", "True Positive Rate"),
+                                width="stretch")
             with kol_kurva[1]:
-                st.write("Kurva Precision-Recall — sumbu x recall, sumbu y precision")
-                st.line_chart(pd.DataFrame(
-                    {n: kurva[n].get("precision", []) for n in ada_kurva}, index=grid))
-            st.caption("Titik kurva disederhanakan menjadi 101 titik agar ringan ditampilkan.")
+                st.altair_chart(grafik_kurva(pd.DataFrame(pr), ada_kurva + dasar_pr, warna + warna,
+                                             "Kurva Precision-Recall", "Recall", "Precision"),
+                                width="stretch")
+            st.caption("Garis putus-putus adalah baseline. Titik kurva disederhanakan menjadi 101 "
+                       "titik agar ringan ditampilkan.")
 
     optimasi = paket.get("optimasi") or {}
     st.markdown("###### Optimasi parameter")
@@ -904,13 +1031,13 @@ def render_evaluasi():
                               "Nilai": fmt(jumlah_lipatan, 0)})
         if parameter_terpilih:
             baris_opt.append({"Langkah": "Parameter terpilih",
-                              "Nilai": ", ".join(f"{k}: {v}" for k, v in parameter_terpilih.items())})
+                              "Nilai": teks_parameter(parameter_terpilih)})
         if f1_terbaik != "-":
-            nilai_f1 = fmt(f1_terbaik, 4)
+            nilai_f1 = fmt(f1_terbaik, 3)
             if f1_sd != "-":
-                nilai_f1 += f" (SD {fmt(f1_sd, 4)})"
+                nilai_f1 += f" (SD {fmt(f1_sd, 3)})"
             baris_opt.append({"Langkah": "F1 CV terbaik", "Nilai": nilai_f1})
-        st.dataframe(pd.DataFrame(baris_opt), hide_index=True)
+        tabel(pd.DataFrame(baris_opt))
         st.caption("Grid divalidasi dengan validasi silang berurutan pada data latih; fold tanpa "
                    "kelas terisi dilewati agar metrik tetap terdefinisi.")
 
@@ -923,13 +1050,13 @@ def render_evaluasi():
             baris_cv.append({
                 "Algoritma": ambil_pertama(b, "Algoritma", "algoritma"),
                 "F1 rata-rata": fmt(ambil_pertama(b, "F1 rata-rata", "F1_rata_rata",
-                                                  bawaan=0.0), 4),
-                "F1 SD": fmt(ambil_pertama(b, "F1 SD", "F1_SD", bawaan=0.0), 4),
-                "Recall rata-rata": fmt(ambil_pertama(b, "Recall rata-rata", bawaan=0.0), 4),
-                "Precision rata-rata": fmt(ambil_pertama(b, "Precision rata-rata", bawaan=0.0), 4),
+                                                  bawaan=0.0), 3),
+                "F1 SD": fmt(ambil_pertama(b, "F1 SD", "F1_SD", bawaan=0.0), 3),
+                "Recall rata-rata": fmt(ambil_pertama(b, "Recall rata-rata", bawaan=0.0), 3),
+                "Precision rata-rata": fmt(ambil_pertama(b, "Precision rata-rata", bawaan=0.0), 3),
                 "Jumlah fold": fmt(ambil_pertama(b, "Jumlah fold", bawaan=0), 0),
             })
-        st.dataframe(pd.DataFrame(baris_cv), hide_index=True)
+        tabel(pd.DataFrame(baris_cv))
         fold = paket.get("fold_dipakai") or []
         if fold:
             st.caption("Fold yang dipakai: " + ", ".join(str(i) for i in fold) +
@@ -941,11 +1068,12 @@ def render_evaluasi():
     if contoh_salah:
         st.markdown("###### Contoh kesalahan nyata (False Positive dan False Negative)")
         df_salah = pd.DataFrame([c for c in contoh_salah if isinstance(c, dict)])
-        for kol in ("Peluang terisi (%)", "Light (Lux)", "CO2 (ppm)", "Temperature (C)"):
+        # Nama kolom lama pada model sebelumnya disesuaikan
+        df_salah = df_salah.rename(columns={"Temperature (C)": "Temperature (°C)"})
+        for kol in ("Peluang terisi (%)", "Light (Lux)", "CO2 (ppm)", "Temperature (°C)"):
             if kol in df_salah.columns:
-                df_salah[kol] = df_salah[kol].map(
-                    lambda v: fmt(v, 2) if isinstance(v, (int, float)) else v)
-        st.dataframe(df_salah, hide_index=True)
+                df_salah[kol] = df_salah[kol].map(fmt)
+        tabel(df_salah, "tabel-lebar")
 
     with st.expander("Cara membaca metrik"):
         st.write("- **Precision**: seberapa tepat alarm Terisi. Precision rendah berarti banyak "
@@ -971,14 +1099,14 @@ def render_tentang():
             st.write(f"Dosen pengampu: {DOSEN_PENGAMPU}")
         if URL_REPOSITORY:
             st.write(f"Repository: {URL_REPOSITORY}")
-        st.dataframe(pd.DataFrame(
+        tabel(pd.DataFrame(
             [{"No.": i, "Nama": nama, "NPM": npm, "Peran": peran}
-             for i, (nama, npm, peran) in enumerate(ANGGOTA, start=1)]), hide_index=True)
+             for i, (nama, npm, peran) in enumerate(ANGGOTA, start=1)]))
     with kol_id2:
         st.markdown("###### Model tersimpan")
         st.write(f"- {teks_id_model}")
         st.write(f"- Algoritma: {info_model.get('algoritma', 'Random Forest')}")
-        st.write(f"- Parameter: {info_model.get('parameter', '-')}")
+        st.write(f"- {teks_parameter(info_model.get('parameter'))}")
         st.write(f"- Data latih: {fmt(info_model.get('jumlah_data_latih', 0), 0)} baris "
                  f"({info_model.get('periode_latih', '-')})")
         versi = paket.get("versi", {})
@@ -1012,13 +1140,13 @@ def render_tentang():
     kamus.append({"Kolom": "Occupancy", "Arti": "Status hunian ruangan",
                   "Satuan / nilai": "0 = tidak terisi, 1 = terisi", "Rentang data latih": "0 dan 1",
                   "Peran": "Target (y)"})
-    st.dataframe(pd.DataFrame(kamus), hide_index=True)
+    tabel(pd.DataFrame(kamus))
 
     st.markdown("#### Contoh baris dataset")
     st.caption("Nilai ditampilkan sesuai satuan: Suhu 2 desimal, Kelembapan 2 desimal, Light/CO2 "
-               "1 desimal, HumidityRatio 6 desimal. Nilai Light = 0 berarti tidak ada cahaya "
+               "2 desimal, HumidityRatio 6 desimal. Nilai Light = 0 berarti tidak ada cahaya "
                "yang terukur.")
-    st.dataframe(df_contoh, hide_index=True)
+    tabel(df_contoh)
 
     st.markdown("##### Metodologi")
     st.write("- **Pembagian data**: tiga berkas bawaan dipertahankan sesuai fungsinya (latih, "
@@ -1029,10 +1157,10 @@ def render_tentang():
              "dengan pipeline dan lipatan yang sama.")
     if optimasi:
         st.write("- **Optimasi**: GridSearchCV pada data latih dengan metrik F1 kelas terisi.")
-    st.write(f"- **Distribusi kelas latih**: {jumlah_kelas.get(1, 0)} baris Terisi dan "
-             f"{jumlah_kelas.get(0, 0)} baris Kosong.")
-    st.write("- **Model final**: Random Forest, konfigurasi terkunci n_estimators=300, "
-             "max_depth=5, min_samples_leaf=5 (Tahap 13 notebook). Ambang keputusan 0,5.")
+    st.write(f"- **Distribusi kelas latih**: {fmt(jumlah_kelas.get(1, 0), 0)} baris Terisi dan "
+             f"{fmt(jumlah_kelas.get(0, 0), 0)} baris Kosong.")
+    st.write("- **Model final**: Random Forest dengan 300 pohon, kedalaman maksimum 5, dan minimal "
+             "5 sampel per daun (Tahap 13 notebook). Ambang keputusan 0,50.")
     st.write("- **Pencegahan kebocoran**: kolom `date` tidak dipakai sebagai fitur, dan data uji "
              "tidak dipakai untuk memilih fitur atau parameter.")
 
