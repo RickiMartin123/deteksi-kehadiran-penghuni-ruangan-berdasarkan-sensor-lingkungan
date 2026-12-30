@@ -11,10 +11,10 @@ Dosen pengampu: Rifky Akbar Vetian, S.Kom., M.T.I
 | Nama | NPM | Peran |
 |---|---|---|
 | Ricki Martin | 250210001 | Ketua: kodingan notebook, aplikasi, deployment, dan laporan |
-| Andi | 250210009 | Pengujian dan pengecekan aplikasi, laporan |
+| Andi | 250210009 | Pengujian input aplikasi, pengecekan, dan laporan |
 | Ihsan Riyanda Julio | 250210056 | Kodingan notebook (Tahap 12–15), membantu aplikasi dan deployment |
 | Arya Satya Lie | 250210072 | Tidak berkontribusi |
-| Onesimus Zebua | 250210099 | Pengujian dan pengecekan aplikasi, laporan |
+| Onesimus Zebua | 250210099 | Pengujian input aplikasi, pengecekan, dan laporan |
 
 ## Deskripsi
 
@@ -136,6 +136,15 @@ Buka http://127.0.0.1:8501. File `model_final.joblib` sudah disertakan; untuk me
 **Server lokal sudah dihentikan, aplikasi online tetap terbuka**
 
 ![Server lokal mati](screenshot/online.png)
+
+## Pengujian oleh anggota
+
+| Penguji | Kasus | Bukti |
+|---|---|---|
+| Andi | Input terisi | ![Andi 1](screenshot/uji_andi_1.png) |
+| Andi | Input huruf | ![Andi 2](screenshot/uji_andi_2.png) |
+| Onesimus | Input tidak terisi | ![Ones 1](screenshot/uji_ones_1.png) |
+| Onesimus | Nilai di luar batas | ![Ones 2](screenshot/uji_ones_2.png) |
 
 ## Batas penggunaan
 
