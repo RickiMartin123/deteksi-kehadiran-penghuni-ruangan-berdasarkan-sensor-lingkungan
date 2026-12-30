@@ -92,11 +92,12 @@ Python 3.13. Versi pustaka (sama dengan `requirements.txt`):
 ```
 py -3.13 -m venv .venv
 .venv\Scripts\activate.bat
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python -m streamlit run app.py --server.address=127.0.0.1
 ```
 
-Buka http://127.0.0.1:8501. File `model_final.joblib` sudah disertakan; untuk membuat ulang, jalankan `python train_model.py`.
+Buka http://127.0.0.1:8501. Hentikan server dengan `Ctrl+C`, lalu ketik `deactivate`. File `model_final.joblib` sudah disertakan; untuk membuat ulang, jalankan `python train_model.py`.
 
 ## Tangkapan layar
 
@@ -136,6 +137,10 @@ Buka http://127.0.0.1:8501. File `model_final.joblib` sudah disertakan; untuk me
 **Server lokal sudah dihentikan, aplikasi online tetap terbuka**
 
 ![Server lokal mati](screenshot/online.png)
+
+| Uji lokal (127.0.0.1) | Input kosong |
+|---|---|
+| ![Uji lokal](screenshot/lokal.png) | ![Input kosong](screenshot/input_kosong.png) |
 
 ## Pengujian oleh anggota
 
